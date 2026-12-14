@@ -2,6 +2,9 @@ name: Android test APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - arena/b7999cfb-telegram-android
 
 permissions:
   contents: read
