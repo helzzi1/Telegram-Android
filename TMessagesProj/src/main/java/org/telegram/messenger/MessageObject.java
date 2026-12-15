@@ -229,6 +229,8 @@ public class MessageObject {
     public int dateKeyInt;
     public String monthKey;
     public boolean deleted;
+    // Local presentation only; never sent to Telegram or used as server deletion state.
+    public boolean modeGramRetainedAfterDeletion;
     public boolean deletedByThanos;
     public float audioProgress;
     public float forceSeekTo = -1;
@@ -2077,6 +2079,7 @@ public class MessageObject {
 
         currentAccount = accountNum;
         messageOwner = message;
+        modeGramRetainedAfterDeletion = message.modeGramRetainedAfterDeletion;
         replyMessageObject = replyToMessage;
         eventId = eid;
         wasUnread = !messageOwner.out && messageOwner.unread;
@@ -4333,6 +4336,7 @@ public class MessageObject {
     }
 
     public boolean canCompleteTodo() {
+        if (modeGramRetainedAfterDeletion) return false;
         TLRPC.MessageMedia m = getMedia(messageOwner);
         if (!(m instanceof TLRPC.TL_messageMediaToDo)) {
             return false;
@@ -4345,6 +4349,7 @@ public class MessageObject {
     }
 
     public boolean canAppendToTodo() {
+        if (modeGramRetainedAfterDeletion) return false;
         TLRPC.MessageMedia m = getMedia(messageOwner);
         if (!(m instanceof TLRPC.TL_messageMediaToDo)) {
             return false;
@@ -4360,7 +4365,7 @@ public class MessageObject {
     }
 
     public boolean canUnvote() {
-        if (type != TYPE_POLL) {
+        if (modeGramRetainedAfterDeletion || type != TYPE_POLL) {
             return false;
         }
         TLRPC.MessageMedia m = getMedia(messageOwner);
@@ -8158,11 +8163,13 @@ public class MessageObject {
     }
 
     public long getGroupIdForUse() {
-        return localSentGroupId != 0 ? localSentGroupId : messageOwner.grouped_id;
+        // An archived album item is presented independently: the remaining
+        // live album may have a different layout or no longer exist.
+        return modeGramRetainedAfterDeletion ? 0 : (localSentGroupId != 0 ? localSentGroupId : messageOwner.grouped_id);
     }
 
     public long getGroupId() {
-        return localGroupId != 0 ? localGroupId : getGroupIdForUse();
+        return modeGramRetainedAfterDeletion ? 0 : (localGroupId != 0 ? localGroupId : getGroupIdForUse());
     }
 
     public static void addLinks(boolean isOut, CharSequence messageText) {
@@ -8656,7 +8663,7 @@ public class MessageObject {
     }
 
     public boolean needDrawShareButton() {
-        if (isRepostPreview) {
+        if (modeGramRetainedAfterDeletion || isRepostPreview) {
             return false;
         }
         if (sideMenuEnabled) {
@@ -10525,7 +10532,7 @@ public class MessageObject {
     }
 
     public boolean canSetReaction() {
-        if (isEphemeral()) {
+        if (modeGramRetainedAfterDeletion || isEphemeral()) {
             return false;
         }
         if (messageOwner instanceof TLRPC.TL_messageService)
@@ -11983,7 +11990,7 @@ public class MessageObject {
     }
 
     public boolean canEditMessage(TLRPC.Chat chat) {
-        return !isEphemeralAndNotWelcome() && canEditMessage(currentAccount, messageOwner, chat, scheduled);
+        return !modeGramRetainedAfterDeletion && !isEphemeralAndNotWelcome() && canEditMessage(currentAccount, messageOwner, chat, scheduled);
     }
 
     public boolean canEditMessageScheduleTime(TLRPC.Chat chat) {
@@ -11991,13 +11998,13 @@ public class MessageObject {
     }
 
     public boolean canForwardMessage() {
-        if (isQuickReply()) return false;
+        if (modeGramRetainedAfterDeletion || isQuickReply()) return false;
         if (type == TYPE_GIFT_STARS || type == TYPE_GIFT_THEME_UPDATE || type == TYPE_SUGGEST_BIRTHDAY || type == TYPE_GIFT_OFFER || type == TYPE_SHARING_OFFER || type == TYPE_COMMUNITY_CHANGED) return false;
         return !(messageOwner instanceof TLRPC.TL_message_secret) && !needDrawBluredPreview() && !isLiveLocation() && type != MessageObject.TYPE_PHONE_CALL && !isSponsored() && !messageOwner.noforwards;
     }
 
     public boolean canEditMedia() {
-        if (isSecretMedia() || isEphemeralAndNotWelcome()) {
+        if (modeGramRetainedAfterDeletion || isSecretMedia() || isEphemeralAndNotWelcome()) {
             return false;
         } else if (getMedia(messageOwner) instanceof TLRPC.TL_messageMediaPhoto) {
             return true;
@@ -12014,7 +12021,7 @@ public class MessageObject {
     }
 
     public static boolean canEditMessageAnytime(int currentAccount, TLRPC.Message message, TLRPC.Chat chat) {
-        if (message == null || message.peer_id == null || getMedia(message) != null && (isRoundVideoDocument(getMedia(message).document) || isStickerDocument(getMedia(message).document) || isAnimatedStickerDocument(getMedia(message).document, true)) || message.action != null && !(message.action instanceof TLRPC.TL_messageActionEmpty) || isForwardedMessage(message) || message.via_bot_id != 0 || message.id < 0) {
+        if (message == null || message.modeGramRetainedAfterDeletion || message.peer_id == null || getMedia(message) != null && (isRoundVideoDocument(getMedia(message).document) || isStickerDocument(getMedia(message).document) || isAnimatedStickerDocument(getMedia(message).document, true)) || message.action != null && !(message.action instanceof TLRPC.TL_messageActionEmpty) || isForwardedMessage(message) || message.via_bot_id != 0 || message.id < 0) {
             return false;
         }
         if (message.from_id instanceof TLRPC.TL_peerUser && message.from_id.user_id == message.peer_id.user_id && message.from_id.user_id == UserConfig.getInstance(currentAccount).getClientUserId() && !isLiveLocationMessage(message)) {
@@ -12037,7 +12044,7 @@ public class MessageObject {
     }
 
     public static boolean canEditMessageScheduleTime(int currentAccount, TLRPC.Message message, TLRPC.Chat chat) {
-        if (message.video_processing_pending) return false;
+        if (message == null || message.modeGramRetainedAfterDeletion || message.video_processing_pending) return false;
         if (chat == null && message.peer_id.channel_id != 0) {
             chat = MessagesController.getInstance(currentAccount).getChat(message.peer_id.channel_id);
             if (chat == null) {
@@ -12054,6 +12061,9 @@ public class MessageObject {
     }
 
     public static boolean canEditMessage(int currentAccount, TLRPC.Message message, TLRPC.Chat chat, boolean scheduled) {
+        if (message == null || message.modeGramRetainedAfterDeletion) {
+            return false;
+        }
         if (scheduled && message.date < ConnectionsManager.getInstance(currentAccount).getCurrentTime() - 60) {
             return false;
         }
@@ -12128,6 +12138,11 @@ public class MessageObject {
     }
 
     public boolean canDeleteMessage(boolean inScheduleMode, TLRPC.Chat chat) {
+        // A local archive entry has no server-side message to delete. It is
+        // removed via the archive controls instead of the ordinary delete flow.
+        if (modeGramRetainedAfterDeletion) {
+            return false;
+        }
         return (
             isStory() && messageOwner != null && messageOwner.dialog_id == UserConfig.getInstance(currentAccount).getClientUserId() ||
             eventId == 0 && sponsoredId == null && canDeleteMessage(currentAccount, inScheduleMode, messageOwner, chat) || isEphemeral()
@@ -12135,7 +12150,7 @@ public class MessageObject {
     }
 
     public static boolean canDeleteMessage(int currentAccount, boolean inScheduleMode, TLRPC.Message message, TLRPC.Chat chat) {
-        if (message == null) {
+        if (message == null || message.modeGramRetainedAfterDeletion) {
             return false;
         }
         if (ChatObject.isChannelAndNotMegaGroup(chat) && message.action instanceof TLRPC.TL_messageActionChatJoinedByRequest) {

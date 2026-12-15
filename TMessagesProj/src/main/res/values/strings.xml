@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ModeGramRemoveLocalCopy">Remove saved copy</string>
+    <string name="ModeGramRemoveLocalCopyConfirm">Permanently remove this saved copy from this device? It cannot be restored from Telegram.</string>
+    <string name="ModeGramClearDeletedArchive">Clear saved deleted messages</string>
+    <string name="ModeGramClearDeletedArchiveConfirm">Permanently delete locally saved deleted messages for this account? Messages already deleted from Telegram cannot be restored.</string>
+    <string name="ModeGramDeletedArchiveCleared">Saved deleted messages cleared</string>
     <string name="AppName">Telegram</string>
     <string name="AppNameBeta">Telegram Beta</string>
     <string name="LanguageName">English</string>

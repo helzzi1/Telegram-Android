@@ -4393,7 +4393,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return true;
         }
 
-        if (checkReactionsTouchEvent(event)) {
+        if (!currentMessageObject.modeGramRetainedAfterDeletion && checkReactionsTouchEvent(event)) {
             return true;
         }
 
@@ -4416,7 +4416,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (!result) {
             result = checkTextBlockMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = checkRichLayoutMotionEvent(event);
         }
         if (currentMessageObject != null && currentMessageObject.richLayout != null && (currentMessageObject.richLayout.isHorizontallyDragging() || currentMessageObject.richLayout.isPressingLink())) {
@@ -4469,7 +4469,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (!result) {
             result = poll != null && poll.checkExplanationMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = checkTranscribeButtonMotionEvent(event);
         }
         if (!result) {
@@ -4484,13 +4484,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (!result) {
             result = checkLinkPreviewMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = checkInstantButtonMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = checkCommentButtonMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = checkGameMotionEvent(event);
         }
         if (!result) {
@@ -4499,19 +4499,19 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (!result) {
             result = checkPhotoImageMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = botKeyboard != null && botKeyboard.checkMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = poll != null && poll.checkPollMediaMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = poll != null && poll.checkPollButtonMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = giveawayMessageCell.checkMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = giveawayResultsMessageCell.checkMotionEvent(event);
         }
         if (!result) {
@@ -17527,10 +17527,33 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return right;
     }
 
+    private Drawable modeGramDeletedBadge;
+
     @SuppressLint("WrongCall")
     @Override
     protected void onDraw(Canvas canvas) {
+        if (currentMessageObject == null || !currentMessageObject.modeGramRetainedAfterDeletion) {
+            drawInternal(canvas);
+            return;
+        }
+
+        int save = canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), 160);
         drawInternal(canvas);
+        canvas.restoreToCount(save);
+
+        if (modeGramDeletedBadge == null) {
+            modeGramDeletedBadge = ContextCompat.getDrawable(getContext(), R.drawable.modegram_deleted_message);
+        }
+        if (modeGramDeletedBadge != null) {
+            int size = dp(14);
+            int x = currentMessageObject.isOutOwner()
+                    ? backgroundDrawableLeft - size - dp(2)
+                    : backgroundDrawableLeft + backgroundDrawableRight + dp(2);
+            x = Math.max(0, Math.min(getWidth() - size, x));
+            int y = Math.max(0, Math.min(getHeight() - size, backgroundDrawableTop + dp(4)));
+            modeGramDeletedBadge.setBounds(x, y, x + size, y + size);
+            modeGramDeletedBadge.draw(canvas);
+        }
     }
     public void drawInternal(Canvas canvas) {
         if (currentMessageObject == null) {
