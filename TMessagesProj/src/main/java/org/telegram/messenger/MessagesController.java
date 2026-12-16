@@ -58,6 +58,9 @@ import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.modegram.DeletedMessageArchive;
+import org.telegram.messenger.modegram.DeletedHistoryWindow;
+import org.telegram.messenger.modegram.ModeGramSettings;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.support.LongSparseLongArray;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
@@ -7443,6 +7446,9 @@ public class MessagesController extends BaseController implements NotificationCe
         ArrayList<Integer> toSend = null;
         long channelId;
         if (taskId == 0) {
+            if (!cacheOnly && !movedToScheduled && mode == ChatActivity.MODE_DEFAULT && topicId == 0) {
+                getMessagesStorage().removeModeGramArchivedMessages(dialogId, messages);
+            }
             if (dialogId != 0 && DialogObject.isChatDialog(dialogId)) {
                 TLRPC.Chat chat = getChat(-dialogId);
                 channelId = ChatObject.isChannel(chat) ? chat.id : 0;
@@ -8136,7 +8142,8 @@ public class MessagesController extends BaseController implements NotificationCe
         if (dialog != null) {
             dialog.ttl_period = ttl;
         }
-        getMessagesStorage().setDialogTtl(did, ttl);
+        // This local change is optimistic until Telegram confirms it.
+        getMessagesStorage().setDialogTtl(did, ttl, false);
         if (did > 0) {
             userFull = getUserFull(did);
             if (userFull != null) {
@@ -8648,7 +8655,7 @@ public class MessagesController extends BaseController implements NotificationCe
         SimBindController.getInstance(currentAccount).onTimerTick();
 
         if (getUserConfig().isClientActivated()) {
-            if (!ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
+            if (!ModeGramSettings.isGhostEnabled() && !ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
                 if (ApplicationLoader.mainInterfacePausedStageQueueTime != 0 && Math.abs(ApplicationLoader.mainInterfacePausedStageQueueTime - System.currentTimeMillis()) > 1000) {
                     if (statusSettingState != 1 && (lastStatusUpdateTime == 0 || Math.abs(System.currentTimeMillis() - lastStatusUpdateTime) >= 55000 || offlineSent)) {
                         statusSettingState = 1;
@@ -8684,6 +8691,8 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (error == null) {
                         offlineSent = true;
                     } else {
+                        // Retry failed offline updates while ghost mode is active.
+                        if (ModeGramSettings.isGhostEnabled()) statusSettingState = 0;
                         if (lastStatusUpdateTime != 0) {
                             lastStatusUpdateTime += 5000;
                         }
@@ -9519,6 +9528,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean sendTyping(long dialogId, long threadMsgId, int action, String emojicon, int classGuid) {
+        if (ModeGramSettings.isGhostEnabled()) return false;
         if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
             return false;
         }
@@ -10079,6 +10089,13 @@ public class MessagesController extends BaseController implements NotificationCe
             FileLog.d("processLoadedMessages size " + messagesRes.messages.size() + " in chat " + dialogId + " topic_id " + threadMessageId + " count " + count + " max_id " + max_id + " cache " + isCache + " guid " + classGuid + " load_type " + load_type + " last_message_id " + last_message_id + " index " + loadIndex + " firstUnread " + first_unread + " unread_count " + unread_count + " last_date " + last_date + " queryFromServer " + queryFromServer + " isTopic " + isTopic + " mode " + mode);
         }
         Timer.Task t1 = Timer.start(loaderLogger, "processLoadedMessages");
+        if (isCache && messagesRes.modeGramArchivePageChecked && loadIndex > 0) {
+            final boolean hasMore = messagesRes.modeGramArchivePageHasMore;
+            final int cutoff = messagesRes.modeGramArchivePageCutoff;
+            AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(
+                    NotificationCenter.modeGramArchivePageState, classGuid, loadIndex,
+                    dialogId, load_type, hasMore, cutoff));
+        }
         if (mode == 0 && messagesRes.messages != null) {
             checkDialogRepliedMessages(dialogId, messagesRes.messages);
         }
@@ -10158,7 +10175,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 final boolean includePeers = true;
                 for (int a = 0, N = messagesRes.messages.size(); a < N; a++) {
                     TLRPC.Message message = messagesRes.messages.get(a);
-                    if (message.id < 0) {
+                    if (message.id < 0 || message.modeGramRetainedAfterDeletion) {
                         continue;
                     }
                     if (includePeers) {
@@ -10195,6 +10212,19 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
         int size = messagesRes.messages.size();
+        boolean hasRetainedEntries = false;
+        if (isCache && reload && resCount == 0) {
+            for (TLRPC.Message message : messagesRes.messages) {
+                if (message.modeGramRetainedAfterDeletion) {
+                    hasRetainedEntries = true;
+                    break;
+                }
+            }
+        }
+        // A cache result containing only local archive rows is a preview, not
+        // the final response. Preserve ChatActivity's pending server load index.
+        final int uiLoadIndex = DeletedHistoryWindow.previewLoadIndex(loadIndex,
+                isCache && reload && resCount == 0, hasRetainedEntries);
         if (!isCache) {
             Integer inboxValue = dialogs_read_inbox_max.get(dialogId);
             if (inboxValue == null) {
@@ -10253,7 +10283,7 @@ public class MessagesController extends BaseController implements NotificationCe
             final MessageObject messageObject = new MessageObject(currentAccount, message, usersDict, chatsDict, true, false, mode == ChatActivity.MODE_SAVED);
             messageObject.scheduled = mode == 1;
             objects.add(messageObject);
-            if (isCache) {
+            if (isCache && !message.modeGramRetainedAfterDeletion) {
                 if (message.legacy && message.layer < TLRPC.LAYER) {
                     messagesToReload.add(message.id);
                 } else if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaUnsupported) {
@@ -10350,7 +10380,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (queryFromServer && load_type == LOAD_FROM_UNREAD) {
                     for (int a = 0; a < messagesRes.messages.size(); a++) {
                         TLRPC.Message message = messagesRes.messages.get(a);
-                        if ((!message.out || message.from_scheduled) && message.id > first_unread && message.id < first_unread_final) {
+                        if (!message.modeGramRetainedAfterDeletion && (!message.out || message.from_scheduled) && message.id > first_unread && message.id < first_unread_final) {
                             first_unread_final = message.id;
                         }
                     }
@@ -10366,16 +10396,24 @@ public class MessagesController extends BaseController implements NotificationCe
             if (!DialogObject.isEncryptedDialog(dialogId) && mode != ChatActivity.MODE_QUICK_REPLIES) {
                 int finalFirst_unread_final = first_unread_final;
                 Timer.Task t5 = Timer.start(loaderLogger, "loadReplyMessagesForMessages");
-                getMediaDataController().loadReplyMessagesForMessages(objects, dialogId, mode, threadMessageId, () -> {
+                // Local-only entries must not trigger server requests for their
+                // replies. Keep the original objects list intact for chat display.
+                ArrayList<MessageObject> replyOwners = new ArrayList<>(objects.size());
+                for (MessageObject object : objects) {
+                    if (!object.modeGramRetainedAfterDeletion) {
+                        replyOwners.add(object);
+                    }
+                }
+                getMediaDataController().loadReplyMessagesForMessages(replyOwners, dialogId, mode, threadMessageId, () -> {
                     Timer.done(t5);
                     if (!needProcess) {
                         getNotificationCenter().postNotificationName(NotificationCenter.messagesDidLoadWithoutProcess, classGuid, resCount, isCache, isEnd, last_message_id);
                     } else {
-                        getNotificationCenter().postNotificationName(NotificationCenter.messagesDidLoad, dialogId, count, objects, isCache, finalFirst_unread_final, last_message_id, unread_count, last_date, load_type, isEnd, classGuid, loadIndex, max_id, mentionsCount, mode);
+                        getNotificationCenter().postNotificationName(NotificationCenter.messagesDidLoad, dialogId, count, objects, isCache, finalFirst_unread_final, last_message_id, unread_count, last_date, load_type, isEnd, classGuid, uiLoadIndex, max_id, mentionsCount, mode);
                     }
                 }, classGuid, loaderLogger);
             } else {
-                getNotificationCenter().postNotificationName(NotificationCenter.messagesDidLoad, dialogId, count, objects, isCache, first_unread_final, last_message_id, unread_count, last_date, load_type, isEnd, classGuid, loadIndex, max_id, mentionsCount, mode);
+                getNotificationCenter().postNotificationName(NotificationCenter.messagesDidLoad, dialogId, count, objects, isCache, first_unread_final, last_message_id, unread_count, last_date, load_type, isEnd, classGuid, uiLoadIndex, max_id, mentionsCount, mode);
             }
 
             if (!messagesToReload.isEmpty()) {
@@ -12562,6 +12600,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMessageContentAsRead(MessageObject messageObject) {
+        if (ModeGramSettings.isHideReadEnabled() && !DialogObject.isEncryptedDialog(messageObject.getDialogId())
+                && messageObject.messageOwner.ttl == 0 && messageObject.messageOwner.ttl_period == 0
+                && !messageObject.isSecretMedia()) return;
         if (messageObject.scheduled) {
             return;
         }
@@ -12600,6 +12641,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMentionMessageAsRead(int mid, long channelId, long did) {
+        if (ModeGramSettings.isHideReadEnabled()) return;
         getMessagesStorage().markMentionMessageAsRead(-channelId, mid, did);
         if (channelId != 0) {
             TLRPC.TL_channels_readMessageContents req = new TLRPC.TL_channels_readMessageContents();
@@ -12725,6 +12767,8 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private void completeReadTask(ReadTask task) {
+        // Discard delayed receipts queued before the setting was enabled.
+        if (ModeGramSettings.isHideReadEnabled() && !DialogObject.isEncryptedDialog(task.dialogId)) return;
         if (task.replyId != 0 && task.monoForumPeerId == 0) {
             TLRPC.TL_messages_readDiscussion req = new TLRPC.TL_messages_readDiscussion();
             req.msg_id = (int) task.replyId;
@@ -12827,6 +12871,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMentionsAsRead(long dialogId, long topicId) {
+        if (ModeGramSettings.isHideReadEnabled()) return;
         if (DialogObject.isEncryptedDialog(dialogId) || dialogId == getUserConfig().getClientUserId()) {
             return;
         }
@@ -12841,6 +12886,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {
+        if (ModeGramSettings.isHideReadEnabled() && !DialogObject.isEncryptedDialog(dialogId)) return;
         boolean createReadTask;
 
         if (threadId != 0) {
@@ -15778,9 +15824,61 @@ public class MessagesController extends BaseController implements NotificationCe
         });
     }
 
+    // Storage queue only. Archive errors must never prevent normal server deletion.
+    private HashMap<Long, ArrayList<Integer>> captureModeGramDeletedMessages(long dialogId, ArrayList<Integer> ids) {
+        if (!DeletedMessageArchive.CAPTURE_ENABLED) {
+            return new HashMap<>();
+        }
+        try {
+            return DeletedMessageArchive.captureRemoteDeletions(getMessagesStorage().getDatabase(),
+                    dialogId, ids, System.currentTimeMillis() / 1000L);
+        } catch (Exception e) {
+            FileLog.e(e);
+            return new HashMap<>();
+        }
+    }
+
+    // Only report rows actually written. Post after the ordinary deletion notification.
+    private void notifyModeGramMessagesArchived(HashMap<Long, ArrayList<Integer>> captured) {
+        if (captured.isEmpty()) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            for (Map.Entry<Long, ArrayList<Integer>> entry : captured.entrySet()) {
+                getNotificationCenter().postNotificationName(NotificationCenter.modeGramMessagesArchived,
+                        entry.getKey(), entry.getValue());
+            }
+        });
+    }
+
+    // Deliver remote deletions to the chat only after storage has determined
+    // which copies were actually saved. Other observers still receive every ID.
+    private void notifyModeGramRemoteDeletion(long channelId, ArrayList<Integer> ids,
+                                               HashMap<Long, ArrayList<Integer>> captured) {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (channelId == 0) {
+                for (Integer id : ids) {
+                    MessageObject obj = dialogMessagesByIds.get(id);
+                    if (obj != null) obj.deleted = true;
+                }
+            } else {
+                ArrayList<MessageObject> objs = dialogMessage.get(-channelId);
+                if (objs != null) {
+                    HashSet<Integer> deletedIds = new HashSet<>(ids);
+                    for (MessageObject obj : objs) {
+                        if (obj != null && deletedIds.contains(obj.getId())) obj.deleted = true;
+                    }
+                }
+            }
+            getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted,
+                    ids, channelId, false, false, false, 0, null, captured);
+        });
+    }
+
     protected void deleteMessagesByPush(long dialogId, ArrayList<Integer> ids, long channelId) {
         getMessagesStorage().getStorageQueue().postRunnable(() -> {
-            AndroidUtilities.runOnUIThread(() -> {
+            HashMap<Long, ArrayList<Integer>> captured = captureModeGramDeletedMessages(dialogId, ids);
+            if (!DeletedMessageArchive.CAPTURE_ENABLED) AndroidUtilities.runOnUIThread(() -> {
                 getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, ids, channelId, false);
                 if (channelId == 0) {
                     for (int b = 0, size2 = ids.size(); b < size2; b++) {
@@ -15808,6 +15906,10 @@ public class MessagesController extends BaseController implements NotificationCe
             getMessagesStorage().deletePushMessages(dialogId, ids);
             ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(dialogId, ids, false, true, 0, 0);
             getMessagesStorage().updateDialogsWithDeletedMessages(dialogId, channelId, ids, dialogIds);
+            if (DeletedMessageArchive.CAPTURE_ENABLED) {
+                notifyModeGramRemoteDeletion(channelId, ids, captured);
+            }
+            notifyModeGramMessagesArchived(captured);
         });
     }
 
@@ -18956,7 +19058,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             getNotificationCenter().postNotificationName(NotificationCenter.userInfoDidLoad, peerId, userFull);
                             getMessagesStorage().updateUserInfo(userFull, false);
                         }
-                        getMessagesStorage().setDialogTtl(peerId, updatePeerHistoryTTL.ttl_period);
+                        getMessagesStorage().setDialogTtl(peerId, updatePeerHistoryTTL.ttl_period, true);
                         TLRPC.Dialog dialog = dialogs_dict.get(peerId);
                         if (dialog != null) {
                             dialog.ttl_period = updatePeerHistoryTTL.ttl_period;
@@ -19381,7 +19483,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     getNotificationCenter().postNotificationName(NotificationCenter.messagesReadContent, key, value);
                 }
             }
-            if (deletedMessagesFinal != null) {
+            if (deletedMessagesFinal != null && !DeletedMessageArchive.CAPTURE_ENABLED) {
                 for (int a = 0, size = deletedMessagesFinal.size(); a < size; a++) {
                     long dialogId = deletedMessagesFinal.keyAt(a);
                     ArrayList<Integer> arrayList = deletedMessagesFinal.valueAt(a);
@@ -19417,6 +19519,8 @@ public class MessagesController extends BaseController implements NotificationCe
                         }
                     }
                 }
+            }
+            if (deletedMessagesFinal != null) {
                 getNotificationsController().removeDeletedMessagesFromNotifications(deletedMessagesFinal, false);
             }
             if (deletedQuickRepliesMessagesFinal != null) {
@@ -19506,8 +19610,13 @@ public class MessagesController extends BaseController implements NotificationCe
                 long key = deletedMessages.keyAt(a);
                 ArrayList<Integer> arrayList = deletedMessages.valueAt(a);
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
+                    HashMap<Long, ArrayList<Integer>> captured = captureModeGramDeletedMessages(key, arrayList);
                     ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(key, arrayList, false, true, 0, 0);
                     getMessagesStorage().updateDialogsWithDeletedMessages(key, -key, arrayList, dialogIds);
+                    if (DeletedMessageArchive.CAPTURE_ENABLED) {
+                        notifyModeGramRemoteDeletion(-key, arrayList, captured);
+                    }
+                    notifyModeGramMessagesArchived(captured);
                 });
             }
         }
@@ -19534,6 +19643,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 long key = clearHistoryMessages.keyAt(a);
                 int id = clearHistoryMessages.valueAt(a);
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
+                    // This remote update does not identify who cleared the
+                    // history. Keep already archived copies; explicit local
+                    // chat/archive cleanup is handled separately.
                     ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(key, id, false, true);
                     getMessagesStorage().updateDialogsWithDeletedMessages(key, -key, new ArrayList<>(), dialogIds);
                 });

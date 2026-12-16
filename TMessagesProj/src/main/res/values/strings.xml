@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ModeGramHideRead">Do not mark messages as read</string>
+    <string name="ModeGramHideReadInfo">Prevents automatic read receipts for ordinary chats on this device. Unread counters remain. Secret chats and self-destructing media are excluded. Other devices and actions may still send receipts.</string>
+    <string name="ModeGramGhost">Ghost mode</string>
+    <string name="ModeGramGhostInfo">Avoid sending online status and ordinary typing indicators from this device. Telegram or other sessions may still show you online, especially when you send messages or interact. Applies to all accounts on this device.</string>
+    <string name="ModeGramSettings">ModeGram Settings</string>
+    <string name="ModeGramSettingsSummary">Deleted message retention</string>
+    <string name="ModeGramAntiDeletion">Keep deleted messages</string>
+    <string name="ModeGramAntiDeletionInfo">Keep eligible incoming messages that this device has already received when someone deletes them. Turning this off stops new copies but does not remove existing ones. Applies to all accounts on this device.</string>
+    <string name="ModeGramRemoveLocalCopy">Remove saved copy</string>
+    <string name="ModeGramRemoveLocalCopyConfirm">Permanently remove this saved copy from this device? It cannot be restored from Telegram.</string>
+    <string name="ModeGramClearDeletedArchive">Clear saved deleted messages</string>
+    <string name="ModeGramClearDeletedArchiveConfirm">Permanently delete locally saved deleted messages for this account? Messages already deleted from Telegram cannot be restored.</string>
+    <string name="ModeGramDeletedArchiveCleared">Saved deleted messages cleared</string>
     <string name="AppName">Telegram</string>
     <string name="AppNameBeta">Telegram Beta</string>
     <string name="LanguageName">English</string>

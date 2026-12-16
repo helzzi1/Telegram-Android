@@ -3377,6 +3377,10 @@ public class TLRPC {
         public int offset_id_offset;
         public ArrayList<Document> animatedEmoji;
         public SearchPostsFlood search_flood;
+        // Local history-page metadata, never serialized to the server.
+        public boolean modeGramArchivePageChecked;
+        public boolean modeGramArchivePageHasMore;
+        public int modeGramArchivePageCutoff;
 
         public static messages_Messages TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
             messages_Messages result = null;
@@ -59918,6 +59922,8 @@ public class TLRPC {
         public TLRPC.Peer guestchat_via_from;
         public TL_iv.RichMessage rich_message;
         public int send_state = 0; //custom
+        // Local-only presentation metadata; never serialized into Telegram requests.
+        public boolean modeGramRetainedAfterDeletion;
         public int fwd_msg_id = 0; //custom
         public String attachPath = ""; //custom
         public HashMap<String, String> params; //custom

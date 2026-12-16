@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ModeGramHideRead">Не отмечать сообщения прочитанными</string>
+    <string name="ModeGramHideReadInfo">Отключает автоматические отметки о прочтении обычных чатов на этом устройстве. Счётчики непрочитанного остаются. Секретные чаты и самоуничтожающиеся медиа исключены. Другие устройства и действия могут отправлять отметки.</string>
+    <string name="ModeGramGhost">Режим призрака</string>
+    <string name="ModeGramGhostInfo">Не отправлять с этого устройства обычные сигналы «в сети» и «печатает». Telegram или другие сеансы всё равно могут показать вас в сети, особенно при отправке сообщений и других действиях. Настройка действует для всех аккаунтов на устройстве.</string>
+    <string name="ModeGramSettings">Настройки ModeGram</string>
+    <string name="ModeGramSettingsSummary">Сохранение удалённых сообщений</string>
+    <string name="ModeGramAntiDeletion">Сохранять удалённые сообщения</string>
+    <string name="ModeGramAntiDeletionInfo">Сохранять подходящие входящие сообщения, которые устройство уже получило, если собеседник их удалит. При выключении новые копии не сохраняются, а ранее сохранённые остаются. Настройка действует для всех аккаунтов на этом устройстве.</string>
+    <string name="ModeGramRemoveLocalCopy">Удалить сохранённую копию</string>
+    <string name="ModeGramRemoveLocalCopyConfirm">Навсегда удалить сохранённую копию с этого устройства? Восстановить её из Telegram не получится.</string>
+    <string name="ModeGramClearDeletedArchive">Очистить сохранённые удалённые сообщения</string>
+    <string name="ModeGramClearDeletedArchiveConfirm">Навсегда удалить сохранённые на устройстве удалённые сообщения этого аккаунта? Сообщения, удалённые из Telegram, восстановить не получится.</string>
+    <string name="ModeGramDeletedArchiveCleared">Сохранённые удалённые сообщения очищены</string>
     <string name="AppName">Telegram</string>
     <string name="AppNameBeta">Telegram Beta</string>
     <string name="LanguageName">Русский</string>

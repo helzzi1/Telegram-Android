@@ -183,6 +183,9 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagePreviewParams;
 import org.telegram.messenger.MessageSuggestionParams;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.modegram.DeletedHistoryWindow;
+import org.telegram.messenger.modegram.DeletedArchiveReadGuard;
+import org.telegram.messenger.modegram.DeletedArchivePageGuard;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
@@ -1302,8 +1305,11 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_SEND_MONEY = 117;
     public final static int OPTION_STOP_LIVE_LOCATION = 118;
     public final static int OPTION_GIFT_ONCHAIN_OFFER_DECLINE = 119;
+    private final static int OPTION_MODEGRAM_REMOVE_LOCAL = 120;
+    private final static int OPTION_MODEGRAM_TRANSLATE_LOCAL = 121;
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
+            NotificationCenter.modeGramArchivePageState,
             NotificationCenter.messagesRead,
             NotificationCenter.threadMessagesRead,
             NotificationCenter.monoForumMessagesRead,
@@ -1800,6 +1806,9 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         MessageObject messageObject = messages.get(indexOfMessage);
+        if (messageObject.modeGramRetainedAfterDeletion) {
+            return;
+        }
         final boolean unselect = selectedMessagesIds[0].get(messageObject.getId(), null) == null && selectedMessagesIds[1].get(messageObject.getId(), null) == null;
         SparseArray<MessageObject> alreadySelectedMessagesIds = new SparseArray<>();
         for (int i = 0; i < selectedMessagesIds[0].size(); i++) {
@@ -1818,6 +1827,9 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (i >= 0 && i < messages.size()) {
                     MessageObject messageObject = messages.get(i);
+                    if (messageObject.modeGramRetainedAfterDeletion) {
+                        return;
+                    }
                     if (selected && (selectedMessagesIds[0].indexOfKey(messageObject.getId()) >= 0 || selectedMessagesIds[1].indexOfKey(messageObject.getId()) >= 0)) {
                         return;
                     }
@@ -1847,7 +1859,7 @@ public class ChatActivity extends BaseFragment implements
                 int i = position - chatAdapter.messagesStartRow;
                 if (i >= 0 && i < messages.size()) {
                     MessageObject messageObject = messages.get(i);
-                    if (messageObject.contentType == 0) {
+                    if (messageObject.contentType == 0 && !messageObject.modeGramRetainedAfterDeletion) {
                         if (!unselect && alreadySelectedMessagesIds.get(messageObject.getId(), null) == null) {
                             return true;
                         }
@@ -2964,6 +2976,9 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.didLoadSendAsPeers)
             .add(NotificationCenter.closeChatActivity)
             .add(NotificationCenter.messagesDeleted)
+            .add(NotificationCenter.modeGramDeletedArchiveCleared)
+            .add(NotificationCenter.modeGramMessagesArchived)
+            .add(NotificationCenter.modeGramArchivePageState)
             .add(NotificationCenter.historyCleared)
             .add(NotificationCenter.messageReceivedByServer)
             .add(NotificationCenter.messageReceivedByAck)
@@ -3267,6 +3282,7 @@ public class ChatActivity extends BaseFragment implements
         firstMessagesLoaded = false;
         clearOnLoad = true;
         waitingForLoad.clear();
+        resetModeGramLoadingState();
     }
 
     public void savePositionForTopicChange(long intoTopic) {
@@ -5233,7 +5249,8 @@ public class ChatActivity extends BaseFragment implements
                         invalidate();
                     }
                 } else if (slidingView != null && (e == null || e.getPointerId(0) == startedTrackingPointerId && (e.getAction() == MotionEvent.ACTION_CANCEL || e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_POINTER_UP))) {
-                    if (e != null && e.getAction() != MotionEvent.ACTION_CANCEL && Math.abs(getSlidingNonAnimationTranslationX(false)) >= AndroidUtilities.dp(50)) {
+                    if (e != null && e.getAction() != MotionEvent.ACTION_CANCEL && Math.abs(getSlidingNonAnimationTranslationX(false)) >= AndroidUtilities.dp(50)
+                            && getSlidingMessageObject() != null && !getSlidingMessageObject().modeGramRetainedAfterDeletion) {
                         MessageObject message = getSlidingMessageObject();
                         final boolean allowReplyOnOpenTopic = canSendMessageToTopic(message);
                         if (
@@ -9523,6 +9540,7 @@ public class ChatActivity extends BaseFragment implements
                     int id = msg.getId();
 
                     waitingForLoad.clear();
+                    resetModeGramLoadingState();
                     removeSelectedMessageHighlight();
                     scrollToMessagePosition = -10000;
                     startLoadFromMessageId = id;
@@ -10416,6 +10434,7 @@ public class ChatActivity extends BaseFragment implements
         firstMessagesLoaded = false;
         clearOnLoad = true;
         waitingForLoad.clear();
+        resetModeGramLoadingState();
 
         chatMode = savedDialogId != 0 ? MODE_SAVED : MODE_DEFAULT;
         setSavedDialog(savedDialogId);
@@ -10701,6 +10720,7 @@ public class ChatActivity extends BaseFragment implements
             first_unread_id = 0;
             unreadMessageObject = null;
             waitingForLoad.clear();
+            resetModeGramLoadingState();
 
             justCreatedTopic = false;
             if (message != null && topicId != 0) {
@@ -10801,6 +10821,7 @@ public class ChatActivity extends BaseFragment implements
             first_unread_id = 0;
             unreadMessageObject = null;
             waitingForLoad.clear();
+            resetModeGramLoadingState();
 
             setSavedDialog(dialogId);
             TLRPC.TL_forumTopic topic = getMessagesController().getTopicsController().findTopic(-getDialogId(), dialogId);
@@ -15583,11 +15604,13 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public void showFieldPanelForReply(MessageObject messageObjectToReply) {
+        if (messageObjectToReply != null && messageObjectToReply.modeGramRetainedAfterDeletion) return;
         showFieldPanel(true, messageObjectToReply, null, null, null, true, 0, null, false, 0, true);
     }
 
     private Runnable onHideFieldPanelRunnable;
     public void showFieldPanelForReplyQuote(MessageObject messageObjectToReply, ReplyQuote quote) {
+        if (messageObjectToReply != null && messageObjectToReply.modeGramRetainedAfterDeletion) return;
         showFieldPanel(true, messageObjectToReply, null, null, null, true, 0, quote, false, 0, true);
     }
 
@@ -15608,6 +15631,19 @@ public class ChatActivity extends BaseFragment implements
     public void showFieldPanel(boolean show, MessageObject messageObjectToReply, MessageObject messageObjectToEdit, ArrayList<MessageObject> messageObjectsToForward, TLRPC.WebPage webPage, boolean notify, int scheduleDate, ReplyQuote quote, boolean cancel, long payStars, MessageSuggestionParams suggestionParams, boolean animated) {
         if (chatActivityEnterView == null) {
             return;
+        }
+        if (show) {
+            if (messageObjectToReply != null && messageObjectToReply.modeGramRetainedAfterDeletion
+                    || messageObjectToEdit != null && messageObjectToEdit.modeGramRetainedAfterDeletion) {
+                return;
+            }
+            if (messageObjectsToForward != null) {
+                for (MessageObject object : messageObjectsToForward) {
+                    if (object != null && object.modeGramRetainedAfterDeletion) {
+                        return;
+                    }
+                }
+            }
         }
 
         chatActivityEnterView.setSuggestionButtonVisible(!show && ChatObject.isMonoForum(currentChat), animated);
@@ -16517,6 +16553,7 @@ public class ChatActivity extends BaseFragment implements
         messagesByDays.clear();
         messagesByDaysSorted.clear();
         waitingForLoad.clear();
+        resetModeGramLoadingState();
         groupedMessagesMap.clear();
         threadMessageAdded = false;
 
@@ -16642,6 +16679,7 @@ public class ChatActivity extends BaseFragment implements
             postponedScrollMessageId = 0;
             postponedScrollIsCanceled = false;
             waitingForLoad.clear();
+            resetModeGramLoadingState();
 
             waitingForLoad.add(lastLoadIndex);
             AndroidUtilities.runOnUIThread(() -> {
@@ -18216,6 +18254,7 @@ public class ChatActivity extends BaseFragment implements
             }
 
             waitingForLoad.clear();
+            resetModeGramLoadingState();
             removeSelectedMessageHighlight();
             scrollToMessagePosition = -10000;
             startLoadFromMessageId = id;
@@ -20320,6 +20359,9 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void addToSelectedMessages(MessageObject messageObject, boolean outside, boolean last) {
+        if (messageObject != null && messageObject.modeGramRetainedAfterDeletion) {
+            return;
+        }
         int prevCantForwardCount = cantForwardMessagesCount;
         if (messageObject != null) {
             if (threadMessageObjects != null && threadMessageObjects.contains(messageObject) && !isThreadChat()) {
@@ -21839,7 +21881,7 @@ public class ChatActivity extends BaseFragment implements
             doNotRemoveLoadIndex = false;
         }
         if (!doNotRemoveLoadIndex && !fragmentBeginToShow && !paused) {
-            int[] alowedNotifications = new int[]{NotificationCenter.messagesDidLoad, NotificationCenter.chatInfoDidLoad, NotificationCenter.groupCallUpdated, NotificationCenter.dialogsNeedReload, NotificationCenter.scheduledMessagesUpdated,
+            int[] alowedNotifications = new int[]{NotificationCenter.messagesDidLoad, NotificationCenter.modeGramArchivePageState, NotificationCenter.chatInfoDidLoad, NotificationCenter.groupCallUpdated, NotificationCenter.dialogsNeedReload, NotificationCenter.scheduledMessagesUpdated,
                     NotificationCenter.closeChats, NotificationCenter.botKeyboardDidLoad, NotificationCenter.userInfoDidLoad, NotificationCenter.pinnedInfoDidLoad, NotificationCenter.needDeleteDialog/*, NotificationCenter.botInfoDidLoad*/};
             if (transitionAnimationIndex == 0) {
                 transitionAnimationIndex = getNotificationCenter().setAnimationInProgress(transitionAnimationIndex, alowedNotifications);
@@ -21858,7 +21900,31 @@ public class ChatActivity extends BaseFragment implements
         if (postponedScroll) {
             postponedScrollToLastMessageQueryIndex = 0;
         }
+        final ModeGramArchivePage archivePage = modeGramArchivePages.get(queryLoadIndex);
         ArrayList<MessageObject> messArr = (ArrayList<MessageObject>) args[2];
+        if (modeGramArchivePageGuard.isStale(queryLoadIndex)) {
+            // This page may have been read before a local removal or TTL change
+            // and delivered afterward. Preserve ordinary messages, not old copies.
+            messArr = new ArrayList<>(messArr);
+            for (int i = messArr.size() - 1; i >= 0; i--) {
+                if (messArr.get(i).modeGramRetainedAfterDeletion) {
+                    messArr.remove(i);
+                }
+            }
+        }
+        if (index >= 0 && !isCache && archivePage != null && archivePage.hasMore) {
+            // The server may return older/newer live rows past the archive
+            // cutoff. Keep them in storage for the next page rather than
+            // advancing the visible anchor past retained messages.
+            messArr = new ArrayList<>(messArr);
+            boolean forward = archivePage.direction == MessagesController.LOAD_FORWARD;
+            for (int i = messArr.size() - 1; i >= 0; i--) {
+                MessageObject object = messArr.get(i);
+                if (!object.isEphemeral() && DeletedHistoryWindow.deferLiveId(object.getId(), archivePage.cutoff, forward)) {
+                    messArr.remove(i);
+                }
+            }
+        }
         layOutWidgetsForSideMenu(messArr);
 
         boolean universalNotify = false;
@@ -21916,6 +21982,8 @@ public class ChatActivity extends BaseFragment implements
             return;
         } else if (!doNotRemoveLoadIndex) {
             waitingForLoad.remove(index);
+            modeGramArchivePages.remove(queryLoadIndex);
+            modeGramArchivePageGuard.finish(queryLoadIndex);
         }
         if (messages.isEmpty() && messArr.size() == 1 && MessageObject.isSystemSignUp(messArr.get(0))) {
             forceHistoryEmpty = true;
@@ -22398,7 +22466,9 @@ public class ChatActivity extends BaseFragment implements
             if (currentEncryptedChat != null && obj.messageOwner.stickerVerified == 0) {
                 getMediaDataController().verifyAnimatedStickerMessage(obj.messageOwner);
             }
-            addToPolls(obj, null);
+            if (!obj.modeGramRetainedAfterDeletion) {
+                addToPolls(obj, null);
+            }
             if (isSecretChat()) {
                 checkSecretMessageForLocation(obj);
             }
@@ -22728,6 +22798,10 @@ public class ChatActivity extends BaseFragment implements
             loadsCount--;
         }
 
+        if (archivePage != null && archivePage.hasMore && loadIndex == 0
+                && archivePage.direction == MessagesController.LOAD_FORWARD) {
+            forwardEndReached[0] = false;
+        }
         if (forwardEndReached[loadIndex] && loadIndex != 1) {
             first_unread_id = 0;
             last_message_id = 0;
@@ -22736,7 +22810,8 @@ public class ChatActivity extends BaseFragment implements
 
         final boolean waitForMoreMessages = isCache && load_type != 1 && messages.isEmpty() && !endReached[0] && mergeDialogId == 0 && currentEncryptedChat == null && !chatAdapter.isFiltered;
         if (load_type == 1) {
-            if (!chatWasReset && messArr.size() != count && (!isCache || currentEncryptedChat != null || forwardEndReached[loadIndex])) {
+            if (!chatWasReset && messArr.size() != count && (!isCache || currentEncryptedChat != null || forwardEndReached[loadIndex])
+                    && !(archivePage != null && archivePage.hasMore && archivePage.direction == MessagesController.LOAD_FORWARD)) {
                 forwardEndReached[loadIndex] = true;
                 if (loadIndex != 1) {
                     first_unread_id = 0;
@@ -22788,6 +22863,11 @@ public class ChatActivity extends BaseFragment implements
                 } else if (load_type != 2 || messArr.size() == 0 && messages.isEmpty()) {
                     endReached[loadIndex] = true;
                 }
+            }
+            if (archivePage != null && archivePage.hasMore && loadIndex == 0
+                    && archivePage.direction != MessagesController.LOAD_FORWARD) {
+                endReached[0] = false;
+                cacheEndReached[0] = false;
             }
             loading = false;
             if (onChatMessagesLoaded != null) {
@@ -23013,7 +23093,7 @@ public class ChatActivity extends BaseFragment implements
 
         if (newRowsCount == 0 && mergeDialogId != 0 && loadIndex == 0) {
             getNotificationCenter().updateAllowedNotifications(transitionAnimationIndex, new int[]{NotificationCenter.chatInfoDidLoad, NotificationCenter.groupCallUpdated, NotificationCenter.dialogsNeedReload, NotificationCenter.scheduledMessagesUpdated,
-                    NotificationCenter.closeChats, NotificationCenter.messagesDidLoad, NotificationCenter.botKeyboardDidLoad, NotificationCenter.userInfoDidLoad, NotificationCenter.pinnedInfoDidLoad, NotificationCenter.needDeleteDialog/*, NotificationCenter.botInfoDidLoad*/});
+                    NotificationCenter.closeChats, NotificationCenter.messagesDidLoad, NotificationCenter.modeGramArchivePageState, NotificationCenter.botKeyboardDidLoad, NotificationCenter.userInfoDidLoad, NotificationCenter.pinnedInfoDidLoad, NotificationCenter.needDeleteDialog/*, NotificationCenter.botInfoDidLoad*/});
         }
         if (showDateAfter) {
             showFloatingDateView(false);
@@ -23554,6 +23634,9 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
             int max_id = (Integer) args[1];
+            // A remote history boundary does not mean the user chose to
+            // remove their retained local copies.
+            modeGramArchivePages.clear();
             if (!pinnedMessageIds.isEmpty()) {
                 pinnedMessageIds.clear();
                 pinnedMessageObjects.clear();
@@ -23567,7 +23650,7 @@ public class ChatActivity extends BaseFragment implements
             for (int b = 0; b < messages.size(); b++) {
                 MessageObject obj = messages.get(b);
                 int mid = obj.getId();
-                if (mid <= 0 || mid > max_id) {
+                if (obj.modeGramRetainedAfterDeletion || mid <= 0 || mid > max_id) {
                     continue;
                 }
                 messages.remove(b);
@@ -23634,6 +23717,51 @@ public class ChatActivity extends BaseFragment implements
             if (updated && chatAdapter != null) {
                 chatAdapter.notifyDataSetChanged(false);
             }
+        } else if (id == NotificationCenter.modeGramArchivePageState) {
+            int guid = (Integer) args[0];
+            int queryIndex = (Integer) args[1];
+            long pageDialogId = (Long) args[2];
+            if (guid == classGuid && pageDialogId == dialog_id && waitingForLoad.contains(queryIndex)
+                    && !modeGramArchivePageGuard.isStale(queryIndex)) {
+                modeGramArchivePages.put(queryIndex, new ModeGramArchivePage(
+                        (Integer) args[3], (Boolean) args[4], (Integer) args[5]));
+            }
+        } else if (id == NotificationCenter.modeGramMessagesArchived) {
+            long archivedDialogId = (Long) args[0];
+            if (archivedDialogId == dialog_id && chatMode == MODE_DEFAULT && threadMessageId == 0 && !isTopic) {
+                ArrayList<Integer> archivedIds = (ArrayList<Integer>) args[1];
+                final DeletedArchiveReadGuard.Ticket ticket = modeGramArchiveReadGuard.snapshot(archivedIds);
+                getMessagesStorage().loadModeGramArchivedMessages(archivedDialogId, archivedIds, archived -> {
+                    if (!isFinishing() && archivedDialogId == dialog_id) {
+                        for (int i = archived.size() - 1; i >= 0; i--) {
+                            if (!modeGramArchiveReadGuard.isCurrent(ticket, archived.get(i).id)) {
+                                archived.remove(i);
+                            }
+                        }
+                        restoreModeGramArchivedMessages(archived);
+                    }
+                });
+            }
+        } else if (id == NotificationCenter.modeGramDeletedArchiveCleared) {
+            // No arguments means the entire account archive was cleared;
+            // otherwise only the supplied dialog was invalidated.
+            if (args.length > 0 && (Long) args[0] != dialog_id) {
+                return;
+            }
+            modeGramArchiveReadGuard.invalidateAll();
+            invalidatePendingModeGramArchivePages();
+            if (chatMode == MODE_DEFAULT) {
+                ArrayList<Integer> retainedIds = new ArrayList<>();
+                for (int i = 0; i < messagesDict[0].size(); i++) {
+                    MessageObject object = messagesDict[0].valueAt(i);
+                    if (object != null && object.modeGramRetainedAfterDeletion) {
+                        retainedIds.add(object.getId());
+                    }
+                }
+                if (!retainedIds.isEmpty()) {
+                    processDeletedMessages(retainedIds, ChatObject.isChannel(currentChat) ? -dialog_id : 0, false, false);
+                }
+            }
         } else if (id == NotificationCenter.messagesDeleted) {
             boolean scheduled = (Boolean) args[2];
             if (scheduled != (chatMode == MODE_SCHEDULED)) {
@@ -23641,6 +23769,12 @@ public class ChatActivity extends BaseFragment implements
             }
             ArrayList<Integer> markAsDeletedMessages = (ArrayList<Integer>) args[0];
             long channelId = (Long) args[1];
+            // Invalidate only affected IDs: another deletion must not cancel an
+            // unrelated in-flight archive read for this chat.
+            if (chatMode == MODE_DEFAULT && (ChatObject.isChannel(currentChat)
+                    ? channelId == -dialog_id : channelId == 0)) {
+                modeGramArchiveReadGuard.invalidate(markAsDeletedMessages);
+            }
             boolean update = args.length > 2 && (boolean) args[2];
             boolean sent = args.length > 3 && (boolean) args[3];
             int scheduledMessageId = args.length > 5 ? (int) args[5] : 0;
@@ -23668,7 +23802,60 @@ public class ChatActivity extends BaseFragment implements
                 scheduleNowDialog.dismiss();
                 scheduleNowDialog = null;
             }
-            processDeletedMessages(markAsDeletedMessages, channelId, sent, !movedToScheduled);
+            ArrayList<Integer> removeFromChat = markAsDeletedMessages;
+            if (args.length > 7 && args[7] instanceof HashMap && chatMode == MODE_DEFAULT
+                    && threadMessageId == 0 && !isTopic && chatAdapter != null && !chatAdapter.isFiltered
+                    && (ChatObject.isChannel(currentChat) ? channelId == -dialog_id : channelId == 0)) {
+                HashMap<Long, ArrayList<Integer>> captured = (HashMap<Long, ArrayList<Integer>>) args[7];
+                ArrayList<Integer> savedIds = captured.get(dialog_id);
+                if (savedIds != null && !savedIds.isEmpty()) {
+                    HashSet<Integer> deletedIds = new HashSet<>(markAsDeletedMessages);
+                    HashSet<Integer> retainedIds = new HashSet<>();
+                    boolean retainedInPlace = false;
+                    for (Integer savedId : savedIds) {
+                        MessageObject object = messagesDict[0].get(savedId);
+                        // Album geometry needs a separate regrouping path. Keep
+                        // the existing remove-and-restore fallback for now.
+                        if (object == null || object.getGroupId() != 0 || !deletedIds.contains(savedId)
+                                || !retainedIds.add(savedId)) {
+                            continue;
+                        }
+                        if (selectedObject == object) {
+                            closeMenu();
+                        }
+                        if (replyingMessageObject == object) {
+                            replyingMessageObject = null;
+                            replyingQuote = null;
+                            fallbackFieldPanel();
+                        }
+                        if (selectedMessagesIds[0].indexOfKey(savedId) >= 0) {
+                            addToSelectedMessages(object, false);
+                            updateActionModeTitle();
+                        }
+                        object.deleted = false;
+                        object.modeGramRetainedAfterDeletion = true;
+                        object.messageOwner.modeGramRetainedAfterDeletion = true;
+                        object.messageOwner.unread = false;
+                        object.messageOwner.media_unread = false;
+                        object.messageOwner.mentioned = false;
+                        object.forceUpdate = true;
+                        retainedInPlace = true;
+                    }
+                    if (retainedInPlace) {
+                        removeFromChat = new ArrayList<>(markAsDeletedMessages.size());
+                        for (Integer deletedId : markAsDeletedMessages) {
+                            if (!retainedIds.contains(deletedId)) {
+                                removeFromChat.add(deletedId);
+                            }
+                        }
+                        updateVisibleRows();
+                        chatAdapter.notifyDataSetChanged(false);
+                    }
+                }
+            }
+            if (!removeFromChat.isEmpty()) {
+                processDeletedMessages(removeFromChat, channelId, sent, !movedToScheduled);
+            }
             if (movedToScheduled && chatMode != ChatActivity.MODE_SCHEDULED) {
                 getMessagesController().forceNoReload(dialog_id, ChatActivity.MODE_SCHEDULED);
                 openScheduledMessages(scheduledMessageId, true);
@@ -26512,6 +26699,7 @@ public class ChatActivity extends BaseFragment implements
         }
         messages.clear();
         waitingForLoad.clear();
+        resetModeGramLoadingState();
         messagesByDays.clear();
         messagesByDaysSorted.clear();
         groupedMessagesMap.clear();
@@ -27771,6 +27959,151 @@ public class ChatActivity extends BaseFragment implements
             sponsoredMessagesCount++;
         }
         return sponsoredMessagesCount;
+    }
+
+    private final DeletedArchiveReadGuard modeGramArchiveReadGuard = new DeletedArchiveReadGuard();
+    private final DeletedArchivePageGuard modeGramArchivePageGuard = new DeletedArchivePageGuard();
+    private final SparseArray<ModeGramArchivePage> modeGramArchivePages = new SparseArray<>();
+
+    private void invalidatePendingModeGramArchivePages() {
+        modeGramArchivePageGuard.invalidatePending(waitingForLoad);
+        modeGramArchivePages.clear();
+    }
+
+    private void resetModeGramLoadingState() {
+        modeGramArchivePages.clear();
+        modeGramArchivePageGuard.reset();
+        modeGramArchiveReadGuard.invalidateAll();
+    }
+
+    private static final class ModeGramArchivePage {
+        final int direction;
+        final boolean hasMore;
+        final int cutoff;
+
+        ModeGramArchivePage(int direction, boolean hasMore, int cutoff) {
+            this.direction = direction;
+            this.hasMore = hasMore;
+            this.cutoff = cutoff;
+        }
+    }
+
+    /**
+     * Restore confirmed archive entries inside the loaded range. Retained album
+     * items are displayed separately so they do not alter the live album layout.
+     * This deliberately does not call processNewMessages: an old local copy must
+     * not increment unread counters, trigger bot actions or scroll the chat.
+     */
+    private void restoreModeGramArchivedMessages(ArrayList<TLRPC.Message> archived) {
+        if (archived == null || chatMode != MODE_DEFAULT || threadMessageId != 0 || isTopic
+                || chatAdapter == null || chatAdapter.isFiltered || isInsideContainer) {
+            return;
+        }
+        int oldestLoaded = maxMessageId[0];
+        int newestLoaded = minMessageId[0];
+        final boolean wasEmpty = messages.isEmpty();
+        if (!wasEmpty && (oldestLoaded <= 0 || newestLoaded <= 0 || oldestLoaded > newestLoaded)) {
+            return;
+        }
+        boolean changed = false;
+        for (TLRPC.Message message : archived) {
+            if (message == null || !message.modeGramRetainedAfterDeletion || message.id <= 0
+                    || !wasEmpty && (message.id < oldestLoaded || message.id > newestLoaded)
+                    || messagesDict[0].get(message.id) != null) {
+                continue;
+            }
+            MessageObject object = new MessageObject(currentAccount, message, true, true);
+            ArrayList<MessageObject> day = messagesByDays.get(object.dateKey);
+            boolean needsDateSeparator = false;
+            int insertion = -1;
+            if (day != null && !day.isEmpty()) {
+                for (int i = 0; i < messages.size(); i++) {
+                    MessageObject existing = messages.get(i);
+                    if (TextUtils.equals(existing.dateKey, object.dateKey)
+                            && (existing.isDateObject || existing.getId() > 0 && existing.getId() < object.getId())) {
+                        insertion = i;
+                        break;
+                    }
+                }
+            } else {
+                // Find an older regular message. Insert the message and its date
+                // separator before that day; avoid guessing around special rows.
+                boolean conflictingDateRow = false;
+                for (int i = 0; i < messages.size(); i++) {
+                    MessageObject existing = messages.get(i);
+                    if (existing.isDateObject && TextUtils.equals(existing.dateKey, object.dateKey)) {
+                        conflictingDateRow = true;
+                        insertion = -1;
+                        break;
+                    }
+                    if (!existing.isDateObject && existing.getId() > 0 && existing.getId() < object.getId()) {
+                        insertion = i;
+                        break;
+                    }
+                }
+                if (insertion < 0 && wasEmpty && !conflictingDateRow) {
+                    // The deleted message may have been the only row in the chat,
+                    // or older than previously restored rows in this same batch.
+                    insertion = messages.size();
+                }
+                needsDateSeparator = insertion >= 0;
+            }
+            if (insertion < 0) {
+                continue;
+            }
+            if (insertion > 0 && insertion < messages.size()) {
+                MessageObject before = messages.get(insertion - 1);
+                MessageObject after = messages.get(insertion);
+                if (DeletedHistoryWindow.splitsLiveAlbum(before.getGroupId(), after.getGroupId())) {
+                    // Do not split a live album; the archived item remains in
+                    // local storage and can be displayed on a later history load.
+                    continue;
+                }
+            }
+            // Do not create a date row until the insertion has passed the
+            // album check; otherwise a skipped copy can leave an orphan row.
+            if (needsDateSeparator) {
+                TLRPC.Message dateMessage = new TLRPC.TL_message();
+                dateMessage.message = LocaleController.formatDateChat(message.date);
+                Calendar calendar = Calendar.getInstance();
+                calendar.setTimeInMillis(((long) message.date) * 1000);
+                calendar.set(Calendar.HOUR_OF_DAY, 0);
+                calendar.set(Calendar.MINUTE, 0);
+                calendar.set(Calendar.SECOND, 0);
+                calendar.set(Calendar.MILLISECOND, 0);
+                dateMessage.date = (int) (calendar.getTimeInMillis() / 1000);
+                MessageObject dateObject = new MessageObject(currentAccount, dateMessage, false, false);
+                dateObject.type = MessageObject.TYPE_DATE;
+                dateObject.contentType = 1;
+                dateObject.isDateObject = true;
+                dateObject.stableId = getStableIdForDateObject(object.dateKeyInt);
+                messages.add(insertion, dateObject);
+                day = new ArrayList<>();
+                messagesByDays.put(object.dateKey, day);
+                messagesByDaysSorted.put(object.dateKeyInt, day);
+            }
+            int dayInsertion = 0;
+            while (dayInsertion < day.size() && day.get(dayInsertion).getId() > object.getId()) {
+                dayInsertion++;
+            }
+            object.stableId = lastStableId++;
+            messages.add(insertion, object);
+            day.add(dayInsertion, object);
+            messagesDict[0].put(object.getId(), object);
+            if (wasEmpty) {
+                maxMessageId[0] = Math.min(maxMessageId[0], object.getId());
+                minMessageId[0] = Math.max(minMessageId[0], object.getId());
+                maxDate[0] = Math.max(maxDate[0], message.date);
+                if (minDate[0] == 0 || message.date < minDate[0]) {
+                    minDate[0] = message.date;
+                }
+            }
+            changed = true;
+        }
+        if (changed) {
+            chatAdapter.notifyDataSetChanged(false);
+            updateVisibleRows();
+        }
     }
 
     private void processDeletedMessages(ArrayList<Integer> markAsDeletedMessages, long channelId, boolean sent) {
@@ -32675,7 +33008,7 @@ public class ChatActivity extends BaseFragment implements
 
             List<TLRPC.TL_availableReaction> availableReacts = getMediaDataController().getEnabledReactionsList();
             final boolean isEphemeral = message != null && message.isEphemeral();
-            final boolean isReactionsViewAvailable = !isEphemeral && !suggestEdit && !isSecretChat() && !isInScheduleMode() && currentUser == null && primaryMessage.hasReactions() && (!ChatObject.isChannel(currentChat) || currentChat.megagroup) && !ChatObject.isMonoForum(currentChat) && !availableReacts.isEmpty() && primaryMessage.messageOwner.reactions.can_see_list && !primaryMessage.isSecretMedia();
+            final boolean isReactionsViewAvailable = !message.modeGramRetainedAfterDeletion && !isEphemeral && !suggestEdit && !isSecretChat() && !isInScheduleMode() && currentUser == null && primaryMessage.hasReactions() && (!ChatObject.isChannel(currentChat) || currentChat.megagroup) && !ChatObject.isMonoForum(currentChat) && !availableReacts.isEmpty() && primaryMessage.messageOwner.reactions.can_see_list && !primaryMessage.isSecretMedia();
             final boolean isReactionsAvailable;
             if (suggestEdit || isEphemeral) {
                 isReactionsAvailable = false;
@@ -34993,6 +35326,50 @@ public class ChatActivity extends BaseFragment implements
         }
         boolean preserveDim = false;
         switch (option) {
+            case OPTION_MODEGRAM_TRANSLATE_LOCAL: {
+                CharSequence text = selectedObject.getMessageTextToTranslate(null, null);
+                if (!TextUtils.isEmpty(text)) {
+                    // Translate the saved text, not the server ID of a message
+                    // that has already been deleted.
+                    TranslateAlert2 alert = TranslateAlert2.showAlert(getParentActivity(), this, currentAccount,
+                            selectedObject.messageOwner.originalLanguage, TranslateAlert2.getToLanguage(), text,
+                            selectedObject.messageOwner.entities, isPeerNoForwards() || selectedObject.messageOwner.noforwards,
+                            null, () -> dimBehindView(false));
+                    if (alert != null) {
+                        alert.setDimBehind(false);
+                        preserveDim = true;
+                    }
+                }
+                break;
+            }
+            case OPTION_MODEGRAM_REMOVE_LOCAL: {
+                final MessageObject localCopy = selectedObject;
+                final long localDialogId = dialog_id;
+                AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+                builder.setTitle(LocaleController.getString(R.string.ModeGramRemoveLocalCopy));
+                builder.setMessage(LocaleController.getString(R.string.ModeGramRemoveLocalCopyConfirm));
+                builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+                builder.setPositiveButton(LocaleController.getString(R.string.Delete), (dialog, which) -> {
+                    modeGramArchiveReadGuard.invalidate(Collections.singletonList(localCopy.getId()));
+                    invalidatePendingModeGramArchivePages();
+                    getMessagesStorage().removeModeGramArchivedMessage(localDialogId, localCopy.getId(), success -> {
+                        if (!success) {
+                            if (getParentActivity() != null) {
+                                android.widget.Toast.makeText(getParentActivity(), LocaleController.getString(R.string.ErrorOccurred), android.widget.Toast.LENGTH_SHORT).show();
+                            }
+                        } else if (!isFinishing() && dialog_id == localDialogId) {
+                            MessageObject current = messagesDict[0].get(localCopy.getId());
+                            if (current != null && current.modeGramRetainedAfterDeletion) {
+                                ArrayList<Integer> ids = new ArrayList<>();
+                                ids.add(localCopy.getId());
+                                processDeletedMessages(ids, ChatObject.isChannel(currentChat) ? -dialog_id : 0, false, false);
+                            }
+                        }
+                    });
+                });
+                showDialog(builder.create());
+                break;
+            }
             case OPTION_RETRY: {
                 final MessageObject object = selectedObject;
                 final MessageObject.GroupedMessages group = selectedObjectGroup;
@@ -41028,6 +41405,9 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void didPressSideButton(ChatMessageCell cell) {
+            if (cell.getMessageObject() == null || cell.getMessageObject().modeGramRetainedAfterDeletion) {
+                return;
+            }
             if (getParentActivity() == null) {
                 return;
             }
@@ -41760,7 +42140,8 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void didPressBotButton(ChatMessageCell cell, TL_keyboard.KeyboardButtonProto button) {
-            if (isQuickRepliesOrWelcomeMessagesMode()) return;
+            if (isQuickRepliesOrWelcomeMessagesMode() || cell.getMessageObject() == null
+                    || cell.getMessageObject().modeGramRetainedAfterDeletion) return;
 
             final TL_keyboard.TL_inlineButtonTypeUrl buttonTypeUrl = TLKeyboardHelper.getType(button, TL_keyboard.TL_inlineButtonTypeUrl.class);
             if (getParentActivity() == null || bottomChannelButtonsLayout.getVisibility() == View.VISIBLE &&
@@ -41781,7 +42162,7 @@ public class ChatActivity extends BaseFragment implements
         @Override
         public void didPressCustomBotButton(ChatMessageCell cell, BotInlineKeyboard.ButtonCustom button) {
             final MessageObject messageObject = cell.getMessageObject();
-            if (messageObject == null) {
+            if (messageObject == null || messageObject.modeGramRetainedAfterDeletion) {
                 return;
             }
 
@@ -42337,7 +42718,7 @@ public class ChatActivity extends BaseFragment implements
         @Override
         public void didPressVoteButtons(ChatMessageCell cell, ArrayList<TLRPC.PollAnswer> buttons, int showCount, int x, int y) {
             final MessageObject message = cell.getMessageObject();
-            if (message == null) {
+            if (message == null || message.modeGramRetainedAfterDeletion) {
                 return;
             }
 
@@ -42389,6 +42770,9 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public boolean didPressToDoButton(ChatMessageCell cell, TLRPC.TodoItem task, boolean enable) {
+            if (cell.getMessageObject() == null || cell.getMessageObject().modeGramRetainedAfterDeletion) {
+                return false;
+            }
             if (cell.getMessageObject().isForwarded()) {
                 final long fromId = DialogObject.getPeerDialogId(cell.getMessageObject().getFromPeer());
                 BulletinFactory.of(ChatActivity.this)
@@ -43459,6 +43843,9 @@ public class ChatActivity extends BaseFragment implements
         @Override
         public void didPressInstantButton(ChatMessageCell cell, int type) {
             MessageObject messageObject = cell.getMessageObject();
+            if (messageObject != null && messageObject.modeGramRetainedAfterDeletion) {
+                return;
+            }
             if (type == 19) {
                 if (progressDialogCurrent != null) {
                     progressDialogCurrent.cancel(true);
@@ -46756,7 +47143,7 @@ public class ChatActivity extends BaseFragment implements
         } else {
             return;
         }
-        if (messageObject == null) return;
+        if (messageObject == null || messageObject.modeGramRetainedAfterDeletion) return;
         if (getUserConfig().getClientUserId() == getDialogId() && messageObject.areTags() && !getUserConfig().isPremium()) {
             if (longpress) return;
             new PremiumFeatureBottomSheet(ChatActivity.this, PremiumPreviewFragment.PREMIUM_FEATURE_SAVED_TAGS, true).show();
@@ -47224,6 +47611,25 @@ public class ChatActivity extends BaseFragment implements
         final boolean isEphemeral = message.isEphemeral();
         final boolean isEphemeralFromBot = isEphemeral && !message.isOut();
 
+        // A retained copy is local only. Do not offer server actions such as
+        // reply, pin, report or forward for a message that no longer exists.
+        if (message.modeGramRetainedAfterDeletion) {
+            if (!isPeerNoForwards() && !message.messageOwner.noforwards
+                    && (message.type == MessageObject.TYPE_TEXT || !TextUtils.isEmpty(message.caption))) {
+                items.add(LocaleController.getString(R.string.Copy));
+                options.add(OPTION_COPY);
+                icons.add(R.drawable.msg_copy);
+            }
+            if (!TextUtils.isEmpty(message.getMessageTextToTranslate(null, null))) {
+                items.add(LocaleController.getString(R.string.TranslateMessage));
+                options.add(OPTION_MODEGRAM_TRANSLATE_LOCAL);
+                icons.add(R.drawable.msg_translate);
+            }
+            items.add(LocaleController.getString(R.string.Delete));
+            options.add(OPTION_MODEGRAM_REMOVE_LOCAL);
+            icons.add(R.drawable.msg_delete);
+            return;
+        }
 
         boolean allowChatActions = true;
         boolean allowPin;
