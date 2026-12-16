@@ -36,6 +36,8 @@ import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
+import org.telegram.messenger.modegram.DeletedMessageArchive;
+import org.telegram.messenger.modegram.DeletedHistoryWindow;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
 import org.telegram.tgnet.NativeByteBuffer;
@@ -3003,10 +3005,61 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void setDialogTtl(long did, int ttl) {
+    // Called only on the storage queue. Once auto-delete is enabled, discard
+    // old archive copies rather than making them visible again if it is disabled.
+    private void clearModeGramArchiveForExpiringDialog(long did, int ttl) {
+        if (did == 0 || ttl == 0) {
+            return;
+        }
+        try {
+            if (!database.tableExists("modegram_deleted_messages")) {
+                return;
+            }
+            DeletedMessageArchive.clearDialog(database, did);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        // Also invalidate in-flight reads and remove already displayed copies.
+        AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(
+                NotificationCenter.modeGramDeletedArchiveCleared, did));
+    }
+
+    // A zero coming from an in-memory dialog or cached info may reflect an
+    // optimistic local change rather than a server confirmation. Preserve a
+    // previously unknown or active TTL unconfirmed until an explicit server TTL update arrives.
+    private boolean keepModeGramDialogTtlUnconfirmed(long did, int proposedTtl) throws SQLiteException {
+        if (!DeletedMessageArchive.CAPTURE_ENABLED || did == 0 || proposedTtl != 0) {
+            return false;
+        }
+        SQLiteCursor cursor = database.queryFinalized("SELECT ttl_period FROM dialogs WHERE did = ?", did);
+        try {
+            return cursor.next() && (cursor.isNull(0) || cursor.intValue(0) != 0);
+        } finally {
+            cursor.dispose();
+        }
+    }
+
+    public void setDialogTtl(long did, int ttl, boolean confirmedByServer) {
         storageQueue.postRunnable(() -> {
             try {
-                database.executeFast(String.format(Locale.US, "UPDATE dialogs SET ttl_period = %d WHERE did = %d", ttl, did)).stepThis().dispose();
+                clearModeGramArchiveForExpiringDialog(did, ttl);
+                if (DeletedMessageArchive.CAPTURE_ENABLED && confirmedByServer && ttl == 0
+                        && keepModeGramDialogTtlUnconfirmed(did, ttl)) {
+                    // A previous auto-delete cleanup may have failed (for
+                    // example, SQLite was busy). Do not make old copies
+                    // visible again until the purge itself has succeeded.
+                    DeletedMessageArchive.clearDialog(database, did);
+                    AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(
+                            NotificationCenter.modeGramDeletedArchiveCleared, did));
+                }
+                // An optimistic request to disable auto-delete can fail. While
+                // capture is enabled, keep that TTL unknown until confirmed;
+                // never treat the request alone as permission to retain.
+                if (DeletedMessageArchive.CAPTURE_ENABLED && !confirmedByServer && ttl == 0) {
+                    database.executeFast(String.format(Locale.US, "UPDATE dialogs SET ttl_period = NULL WHERE did = %d", did)).stepThis().dispose();
+                } else {
+                    database.executeFast(String.format(Locale.US, "UPDATE dialogs SET ttl_period = %d WHERE did = %d", ttl, did)).stepThis().dispose();
+                }
             } catch (SQLiteException e) {
                 checkSQLException(e);
             }
@@ -5194,8 +5247,119 @@ public class MessagesStorage extends BaseController {
         return false;
     }
 
+    /** Load confirmed archived messages on this account's storage queue. */
+    public void loadModeGramArchivedMessages(long dialogId, ArrayList<Integer> ids,
+                                              Utilities.Callback<ArrayList<TLRPC.Message>> callback) {
+        final ArrayList<Integer> requestedIds = ids == null ? new ArrayList<>() : new ArrayList<>(ids);
+        storageQueue.postRunnable(() -> {
+            ArrayList<TLRPC.Message> result = new ArrayList<>();
+            HashSet<Integer> seen = new HashSet<>();
+            if (DeletedMessageArchive.CAPTURE_ENABLED && !DialogObject.isEncryptedDialog(dialogId)) {
+                for (Integer id : requestedIds) {
+                    if (id == null || !seen.add(id)) {
+                        continue;
+                    }
+                    try {
+                        DeletedMessageArchive.Entry entry = DeletedMessageArchive.get(database, dialogId, id);
+                        TLRPC.Message message = DeletedMessageArchive.decode(entry, dialogId, getUserConfig().clientUserId);
+                        if (message != null) {
+                            message.modeGramRetainedAfterDeletion = true;
+                            message.unread = false;
+                            message.media_unread = false;
+                            message.mentioned = false;
+                            result.add(message);
+                        }
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (callback != null) {
+                    callback.run(result);
+                }
+            });
+        });
+    }
+
+    /** Remove one archived copy without issuing a Telegram delete request. */
+    public void removeModeGramArchivedMessage(long dialogId, int messageId, Utilities.Callback<Boolean> callback) {
+        storageQueue.postRunnable(() -> {
+            boolean removed = false;
+            try {
+                if (dialogId != 0 && messageId > 0) {
+                    DeletedMessageArchive.remove(database, dialogId, messageId);
+                    removed = true;
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            final boolean result = removed;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (callback != null) {
+                    callback.run(result);
+                }
+            });
+        });
+    }
+
+    /** Forget local archive copies explicitly deleted by this account's user. */
+    public void removeModeGramArchivedMessages(long dialogId, ArrayList<Integer> ids) {
+        if (!DeletedMessageArchive.CAPTURE_ENABLED || dialogId == 0 || ids == null || ids.isEmpty()) {
+            return;
+        }
+        final ArrayList<Integer> requestedIds = new ArrayList<>(ids);
+        storageQueue.postRunnable(() -> {
+            for (Integer id : requestedIds) {
+                if (id == null || id <= 0) {
+                    continue;
+                }
+                try {
+                    DeletedMessageArchive.remove(database, dialogId, id);
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+        });
+    }
+
+    /** Clear retained deleted-message copies for this account only. */
+    public void clearModeGramDeletedArchive(Utilities.Callback<Boolean> callback) {
+        storageQueue.postRunnable(() -> {
+            boolean cleared = false;
+            try {
+                DeletedMessageArchive.clear(database);
+                cleared = true;
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            final boolean result = cleared;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (result) {
+                    getNotificationCenter().postNotificationName(NotificationCenter.modeGramDeletedArchiveCleared);
+                }
+                if (callback != null) {
+                    callback.run(result);
+                }
+            });
+        });
+    }
+
     public void deleteDialog(long did, int messagesOnly) {
         storageQueue.postRunnable(() -> {
+            // Clearing chat history or deleting a chat also removes its local
+            // retained copies. Cache-only cleanup (2) must not delete them.
+            if (messagesOnly == 0 || messagesOnly == 1) {
+                try {
+                    DeletedMessageArchive.clearDialog(database, did);
+                    if (DeletedMessageArchive.CAPTURE_ENABLED && did != 0) {
+                        AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(
+                                NotificationCenter.modeGramDeletedArchiveCleared, did));
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
             SQLiteCursor cursor = null;
             SQLiteCursor cursor2 = null;
             SQLitePreparedStatement state5 = null;
@@ -8273,8 +8437,14 @@ public class MessagesStorage extends BaseController {
                     unknownDialogsIds.remove(id);
                 }
                 if ((info.flags & 16384) != 0) {
+                    clearModeGramArchiveForExpiringDialog(id, info.ttl_period);
+                    boolean keepTtlUnknown = keepModeGramDialogTtlUnconfirmed(id, info.ttl_period);
                     state = database.executeFast("UPDATE dialogs SET ttl_period = ? WHERE did = ?");
-                    state.bindInteger(1, info.ttl_period);
+                    if (keepTtlUnknown) {
+                        state.bindNull(1);
+                    } else {
+                        state.bindInteger(1, info.ttl_period);
+                    }
                     state.bindLong(2, id);
                     state.step();
                     state.dispose();
@@ -8453,8 +8623,14 @@ public class MessagesStorage extends BaseController {
                     unknownDialogsIds.remove(-info.id);
                 }
 
+                clearModeGramArchiveForExpiringDialog(-info.id, info.ttl_period);
+                boolean keepTtlUnknown = keepModeGramDialogTtlUnconfirmed(-info.id, info.ttl_period);
                 state = database.executeFast("UPDATE dialogs SET ttl_period = ? WHERE did = ?");
-                state.bindInteger(1, info.ttl_period);
+                if (keepTtlUnknown) {
+                    state.bindNull(1);
+                } else {
+                    state.bindInteger(1, info.ttl_period);
+                }
                 state.bindLong(2, -info.id);
                 state.step();
                 state.dispose();
@@ -10730,7 +10906,7 @@ public class MessagesStorage extends BaseController {
                     }
                 }
 
-                Collections.sort(res.messages, (lhs, rhs) -> {
+                java.util.Comparator<TLRPC.Message> messageHistoryComparator = (lhs, rhs) -> {
                     if (MessageObject.isEphemeralMessageId(lhs.id) || MessageObject.isEphemeralMessageId(rhs.id)) {
                         if (lhs.date > rhs.date) {
                             return -1;
@@ -10768,7 +10944,8 @@ public class MessagesStorage extends BaseController {
                         }
                     }
                     return 0;
-                });
+                };
+                Collections.sort(res.messages, messageHistoryComparator);
 
                 if (!DialogObject.isEncryptedDialog(dialogId)) {
                     final SparseIntArray anchorBindings = ephemeralWelcomeAnchorsState.getAnchorBindings(dialogId);
@@ -10799,6 +10976,114 @@ public class MessagesStorage extends BaseController {
                         res.messages.clear();
                     }
                 }
+                // Merge only within known cached page bounds. Local archive entries
+                // must not affect server counters or enter the normal message table.
+                boolean modeGramNeedsResort = false;
+                if (DeletedMessageArchive.CAPTURE_ENABLED && mode == ChatActivity.MODE_DEFAULT
+                        && threadMessageId == 0 && !isTopic && !DialogObject.isEncryptedDialog(dialogId)
+                        && offset_date == 0) {
+                    try {
+                        HashSet<Integer> presentIds = new HashSet<>();
+                        int firstId = Integer.MAX_VALUE;
+                        int lastId = 0;
+                        for (TLRPC.Message existing : res.messages) {
+                            presentIds.add(existing.id);
+                            if (existing.id > 0 && !MessageObject.isEphemeralMessageId(existing.id)) {
+                                firstId = Math.min(firstId, existing.id);
+                                lastId = Math.max(lastId, existing.id);
+                            }
+                        }
+                        DeletedHistoryWindow.Range window = DeletedHistoryWindow.forPage(firstId, lastId, max_id, load_type);
+                        // On a complete initial cache, deleted rows may be older
+                        // than the oldest surviving live row. Include them now;
+                        // otherwise a short live page marks the cache exhausted
+                        // before the archive can ever be queried again. Do not
+                        // extend through a hole, a date offset, or an unread page.
+                        if (window != null && max_id == 0 && minDate == 0
+                                && (load_type == LOAD_BACKWARD || load_type == LOAD_FROM_UNREAD)
+                                && isEnd && !queryFromServer && min_unread_id == 0 && count_unread == 0
+                                && messagesCount < count && !res.messages.isEmpty()) {
+                            SQLiteCursor holeCursor = database.queryFinalized(
+                                    "SELECT 1 FROM messages_holes WHERE uid = ? AND (start != 1 OR end != 1) LIMIT 1", dialogId);
+                            boolean noOtherHoles;
+                            try {
+                                noOtherHoles = !holeCursor.next();
+                            } finally {
+                                holeCursor.dispose();
+                            }
+                            window = DeletedHistoryWindow.includeOlderWhenInitialCacheComplete(window, noOtherHoles);
+                        }
+                        if (window != null) {
+                            final boolean forward = load_type == LOAD_FORWARD;
+                            final int archiveBudget = Math.max(1, Math.min(count, 100));
+                            ArrayList<DeletedMessageArchive.Entry> retained = DeletedMessageArchive.listWindow(
+                                    database, dialogId, window.minId, window.maxId, archiveBudget + 1, forward);
+                            final boolean overflow = retained.size() > archiveBudget;
+                            res.modeGramArchivePageChecked = true;
+                            // Around-unread pages are two-sided; do not guess which
+                            // side to trim when their archive window overflows.
+                            final boolean canTrim = load_type == LOAD_BACKWARD || forward
+                                    || load_type == LOAD_FROM_UNREAD && max_id == 0 && min_unread_id == 0;
+                            if (!overflow || canTrim) {
+                                if (overflow) {
+                                    retained.remove(retained.size() - 1);
+                                }
+                                ArrayList<TLRPC.Message> decoded = new ArrayList<>();
+                                for (DeletedMessageArchive.Entry entry : retained) {
+                                    if (presentIds.contains(entry.messageId)) {
+                                        continue;
+                                    }
+                                    try {
+                                        TLRPC.Message saved = DeletedMessageArchive.decode(entry, dialogId, currentUserId);
+                                        if (saved != null) {
+                                            saved.modeGramRetainedAfterDeletion = true;
+                                            saved.unread = false;
+                                            saved.media_unread = false;
+                                            saved.mentioned = false;
+                                            decoded.add(saved);
+                                        }
+                                    } catch (Exception e) {
+                                        FileLog.e(e);
+                                    }
+                                }
+                                // Resolve dependencies before mutating the live page.
+                                // If this fails, the outer catch leaves ordinary
+                                // history intact instead of silently dropping rows.
+                                for (TLRPC.Message saved : decoded) {
+                                    addUsersAndChatsFromMessage(saved, usersToLoad, chatsToLoad, animatedEmojiToLoad);
+                                }
+                                if (overflow && !decoded.isEmpty()) {
+                                    // Keep the next normal-history anchor on this
+                                    // side of the archive cutoff so later pages
+                                    // can still load every older/newer entry.
+                                    int cutoff = decoded.get(decoded.size() - 1).id;
+                                    res.modeGramArchivePageHasMore = true;
+                                    res.modeGramArchivePageCutoff = cutoff;
+                                    for (int i = res.messages.size() - 1; i >= 0; i--) {
+                                        TLRPC.Message existing = res.messages.get(i);
+                                        if (!MessageObject.isEphemeralMessageId(existing.id)
+                                                && DeletedHistoryWindow.deferLiveId(existing.id, cutoff, forward)) {
+                                            res.messages.remove(i);
+                                        }
+                                    }
+                                }
+                                res.messages.addAll(decoded);
+                                modeGramNeedsResort = !decoded.isEmpty();
+                            }
+                        }
+                    } catch (Exception e) {
+                        // A damaged archive must not prevent ordinary chat history from loading.
+                        res.modeGramArchivePageChecked = false;
+                        res.modeGramArchivePageHasMore = false;
+                        res.modeGramArchivePageCutoff = 0;
+                        FileLog.e(e);
+                    }
+                }
+
+                if (modeGramNeedsResort) {
+                    Collections.sort(res.messages, messageHistoryComparator);
+                }
+
                 if (mentions_unread != 0) {
                     if (threadMessageId == 0) {
                         cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(mid) FROM messages_v2 WHERE uid = %d AND mention = 1 AND read_state IN(0, 1)", dialogId));
@@ -10884,6 +11169,9 @@ public class MessagesStorage extends BaseController {
             res.chats.clear();
             res.users.clear();
             res.animatedEmoji = null;
+            res.modeGramArchivePageChecked = false;
+            res.modeGramArchivePageHasMore = false;
+            res.modeGramArchivePageCutoff = 0;
             checkSQLException(e);
         } finally {
             if (cursor != null) {
@@ -13976,7 +14264,13 @@ public class MessagesStorage extends BaseController {
                         } else {
                             state_dialogs_replace.bindNull(16);
                         }
-                        state_dialogs_replace.bindInteger(17, 0);
+                        // This placeholder does not establish whether the
+                        // server has enabled auto-delete for this dialog.
+                        if (DeletedMessageArchive.CAPTURE_ENABLED) {
+                            state_dialogs_replace.bindNull(17);
+                        } else {
+                            state_dialogs_replace.bindInteger(17, 0);
+                        }
                         state_dialogs_replace.bindInteger(18, 0);
                         state_dialogs_replace.step();
                         unknownDialogsIds.put(key, true);
@@ -17344,7 +17638,12 @@ public class MessagesStorage extends BaseController {
                                 } else {
                                     state3.bindNull(16);
                                 }
-                                state3.bindInteger(17, 0);
+                                // The provisional dialog has no confirmed TTL.
+                                if (DeletedMessageArchive.CAPTURE_ENABLED) {
+                                    state3.bindNull(17);
+                                } else {
+                                    state3.bindInteger(17, 0);
+                                }
                                 state3.bindInteger(18, 0);
                                 unknownDialogsIds.put(dialogId, true);
                             }
@@ -18511,6 +18810,9 @@ public class MessagesStorage extends BaseController {
     }
 
     private void putDialogsInternal(TLRPC.messages_Dialogs dialogs, int check) {
+        // Defer archive cleanup/notification until after the dialog transaction
+        // finishes, so readers never observe an uncommitted TTL change.
+        ArrayList<Long> modeGramExpiringDialogs = new ArrayList<>();
         SQLitePreparedStatement state_messages = null;
         SQLitePreparedStatement state_dialogs = null;
         SQLitePreparedStatement state_media = null;
@@ -18723,8 +19025,15 @@ public class MessagesStorage extends BaseController {
                     } else {
                         state_dialogs.bindNull(16);
                     }
-                    state_dialogs.bindInteger(17, dialog.ttl_period);
+                    if (keepModeGramDialogTtlUnconfirmed(dialog.id, dialog.ttl_period)) {
+                        state_dialogs.bindNull(17);
+                    } else {
+                        state_dialogs.bindInteger(17, dialog.ttl_period);
+                    }
                     state_dialogs.bindInteger(18, dialog.unread_poll_votes_count);
+                    if (dialog.ttl_period != 0) {
+                        modeGramExpiringDialogs.add(dialog.id);
+                    }
                     state_dialogs.step();
                     if (data != null) {
                         data.reuse();
@@ -18768,6 +19077,9 @@ public class MessagesStorage extends BaseController {
         } finally {
             if (database != null) {
                 database.commitTransaction();
+                for (Long did : modeGramExpiringDialogs) {
+                    clearModeGramArchiveForExpiringDialog(did, 1);
+                }
             }
             if (cursor != null) {
                 cursor.dispose();

@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ModeGramRemoveLocalCopy">Видалити збережену копію</string>
+    <string name="ModeGramRemoveLocalCopyConfirm">Назавжди видалити збережену копію з цього пристрою? Відновити її з Telegram не вдасться.</string>
+    <string name="ModeGramClearDeletedArchive">Очистити збережені видалені повідомлення</string>
+    <string name="ModeGramClearDeletedArchiveConfirm">Назавжди видалити збережені на пристрої видалені повідомлення цього облікового запису? Повідомлення, видалені з Telegram, відновити не вдасться.</string>
+    <string name="ModeGramDeletedArchiveCleared">Збережені видалені повідомлення очищено</string>
     <string name="AppName">Telegram</string>
     <string name="AppNameBeta">Telegram Beta</string>
     <string name="LanguageName">Українська</string>
