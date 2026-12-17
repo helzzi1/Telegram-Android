@@ -157,6 +157,9 @@ android {
 
     defaultConfig {
         minSdk 23
+        // Only the explicitly requested ModeGram test APK disables expensive
+        // development-only startup diagnostics; other variants are unchanged.
+        buildConfigField "boolean", "MODEGRAM_FAST_TEST", (project.findProperty('modegramFastTest') == 'true').toString()
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 

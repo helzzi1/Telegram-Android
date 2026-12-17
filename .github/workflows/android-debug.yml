@@ -72,13 +72,13 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew :TMessagesProj:compileDebugJavaWithJavac --stacktrace --no-daemon 2>&1 | tee gradle-build.log
+          ./gradlew :TMessagesProj:compileDebugJavaWithJavac -PmodegramFastTest=true --stacktrace --no-daemon 2>&1 | tee gradle-build.log
 
       - name: Build APK
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew :TMessagesProj_AppStandalone:assembleAfatDebug -PtelegramTestAbi=arm64-v8a --stacktrace --no-daemon 2>&1 | tee gradle-build.log
+          ./gradlew :TMessagesProj_AppStandalone:assembleAfatDebug -PtelegramTestAbi=arm64-v8a -PmodegramFastTest=true --stacktrace --no-daemon 2>&1 | tee gradle-build.log
 
       - name: Report failure details
         if: failure()

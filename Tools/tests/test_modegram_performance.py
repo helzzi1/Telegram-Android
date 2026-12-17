@@ -34,6 +34,19 @@ class ModeGramPerformanceTest(unittest.TestCase):
         self.assertIn('NOT EXISTS (SELECT 1 FROM modegram_pending_ttl', part)
         self.assertNotIn('modeGramTtlChangePending(did)', part)
 
+    def test_ttl_confirmations_are_batched_and_requests_deduplicated(self):
+        storage = (JAVA / 'MessagesStorage.java').read_text()
+        part = storage[storage.index('public void confirmModeGramUnknownTtls'):storage.index('public void setDialogTtl')]
+        self.assertLess(part.index('database.beginTransaction()'), part.index('for (TLRPC.Dialog dialog : dialogs)'))
+        self.assertIn('if (transactionStarted) database.commitTransaction()', part)
+        self.assertLess(part.index('DeletedMessageArchive.clearDialog(database, did)'), part.index('UPDATE dialogs SET ttl_period'))
+        controller = (JAVA / 'MessagesController.java').read_text()
+        part = controller[controller.index('private void refreshModeGramUnknownTtls'):controller.index('private final LongSparseArray<Long> peerDialogsRequested')]
+        self.assertIn('modeGramTtlChecksInFlight.add(dialog.id)', part)
+        self.assertIn('modeGramTtlChecksInFlight.removeAll(requested)', part)
+        self.assertIn('modeGramTtlChecksInFlight.remove(did)', part)
+        self.assertLess(part.index('confirmModeGramUnknownTtls('), part.index('modeGramTtlChecksInFlight.removeAll(requested)'))
+
     def test_expiring_media_table_is_checked_once_per_capture_batch(self):
         source = (JAVA / 'modegram/ExpiringMediaArchive.java').read_text()
         part = source[source.index('public static void capture('):source.index('public static ArrayList<Long> listDialogs')]

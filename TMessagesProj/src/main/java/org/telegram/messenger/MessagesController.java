@@ -5338,6 +5338,10 @@ public class MessagesController extends BaseController implements NotificationCe
         loadedFullChats.clear();
     }
 
+    // UI thread only: avoid repeated storage scans and duplicate requests while
+    // Telegram reloads the same dialog pages during startup.
+    private final HashSet<Long> modeGramTtlChecksInFlight = new HashSet<>();
+
     // Resolve provisional dialog TTLs in the background, rather than requiring
     // the user to open each chat before a cached deletion can be retained.
     private void refreshModeGramUnknownTtls(ArrayList<TLRPC.Dialog> loadedDialogs) {
@@ -5345,24 +5349,35 @@ public class MessagesController extends BaseController implements NotificationCe
                 (!ModeGramSettings.isAntiDeletionEnabled() && !ModeGramSettings.isEditedHistoryEnabled())) return;
         ArrayList<Long> ids = new ArrayList<>();
         for (TLRPC.Dialog dialog : loadedDialogs) {
-            if (dialog.id != 0 && !DialogObject.isEncryptedDialog(dialog.id)) ids.add(dialog.id);
+            if (dialog.id != 0 && !DialogObject.isEncryptedDialog(dialog.id) && modeGramTtlChecksInFlight.add(dialog.id)) ids.add(dialog.id);
         }
+        if (ids.isEmpty()) return;
         getMessagesStorage().findModeGramUnknownTtls(ids, unknown -> {
+            HashSet<Long> unresolved = new HashSet<>(unknown);
+            for (long did : ids) if (!unresolved.contains(did)) modeGramTtlChecksInFlight.remove(did);
             for (int start = 0; start < unknown.size(); start += 100) {
                 TLRPC.TL_messages_getPeerDialogs req = new TLRPC.TL_messages_getPeerDialogs();
+                ArrayList<Long> requested = new ArrayList<>();
                 for (int i = start; i < Math.min(start + 100, unknown.size()); i++) {
-                    TLRPC.InputPeer peer = getInputPeer(unknown.get(i));
+                    long did = unknown.get(i);
+                    TLRPC.InputPeer peer = getInputPeer(did);
                     if (peer == null || peer instanceof TLRPC.TL_inputPeerEmpty ||
-                            (peer instanceof TLRPC.TL_inputPeerUser || peer instanceof TLRPC.TL_inputPeerChannel) && peer.access_hash == 0) continue;
+                            (peer instanceof TLRPC.TL_inputPeerUser || peer instanceof TLRPC.TL_inputPeerChannel) && peer.access_hash == 0) {
+                        modeGramTtlChecksInFlight.remove(did);
+                        continue;
+                    }
                     TLRPC.TL_inputDialogPeer item = new TLRPC.TL_inputDialogPeer();
                     item.peer = peer;
                     req.peers.add(item);
+                    requested.add(did);
                 }
                 if (!req.peers.isEmpty()) {
                     getConnectionsManager().sendRequest(req, (response, error) -> {
                         if (response instanceof TLRPC.TL_messages_peerDialogs) {
                             getMessagesStorage().confirmModeGramUnknownTtls(((TLRPC.TL_messages_peerDialogs) response).dialogs);
                         }
+                        // The confirmation is queued before a new lookup can be queued.
+                        AndroidUtilities.runOnUIThread(() -> modeGramTtlChecksInFlight.removeAll(requested));
                     });
                 }
             }

@@ -404,13 +404,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onCreate(Bundle savedInstanceState) {
         isActive = true;
         activeInstanceCount++;
-        if (BuildVars.DEBUG_VERSION) {
+        if (BuildVars.DEBUG_VERSION && !BuildConfig.MODEGRAM_FAST_TEST) {
             StrictMode.setVmPolicy(new StrictMode.VmPolicy.Builder(StrictMode.getVmPolicy())
                 .detectLeakedClosableObjects()
                 .penaltyLog()
                 .build());
         }
-        if (BuildConfig.DEBUG_PRIVATE_VERSION) {
+        if (BuildConfig.DEBUG_PRIVATE_VERSION && !BuildConfig.MODEGRAM_FAST_TEST) {
             LeakDetector.getInstance().start();
         }
 
@@ -7216,7 +7216,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         FloatingDebugController.onDestroy();
         AnimatedEmojiDrawable.dropGlobalEmojiCache();
-        if (BuildConfig.DEBUG_PRIVATE_VERSION) {
+        if (BuildConfig.DEBUG_PRIVATE_VERSION && !BuildConfig.MODEGRAM_FAST_TEST) {
             LeakDetector.getInstance().stop();
         }
     }

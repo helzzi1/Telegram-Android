@@ -3098,32 +3098,47 @@ public class MessagesStorage extends BaseController {
     /** Use only a fresh getPeerDialogs response, and only for still-unknown TTLs. */
     public void confirmModeGramUnknownTtls(ArrayList<TLRPC.Dialog> dialogs) {
         storageQueue.postRunnable(() -> {
-            for (TLRPC.Dialog dialog : dialogs) {
-                long did = DialogObject.getPeerDialogId(dialog.peer);
-                if (did == 0 || DialogObject.isEncryptedDialog(did)) continue;
-                try {
-                    if (modeGramTtlChangePending(did)) continue;
-                    SQLiteCursor cursor = database.queryFinalized("SELECT ttl_period FROM dialogs WHERE did = ?", did);
-                    boolean unknown;
+            boolean transactionStarted = false;
+            try {
+                // Peer-dialog responses may contain 100 entries. Group the purge
+                // and confirmations into one disk transaction rather than syncing
+                // each DELETE and UPDATE separately during startup.
+                database.beginTransaction();
+                transactionStarted = true;
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            try {
+                for (TLRPC.Dialog dialog : dialogs) {
+                    if (dialog == null || dialog.peer == null) continue;
+                    long did = DialogObject.getPeerDialogId(dialog.peer);
+                    if (did == 0 || DialogObject.isEncryptedDialog(did)) continue;
                     try {
-                        unknown = cursor.next() && cursor.isNull(0);
-                    } finally {
-                        cursor.dispose();
+                        if (modeGramTtlChangePending(did)) continue;
+                        SQLiteCursor cursor = database.queryFinalized("SELECT ttl_period FROM dialogs WHERE did = ?", did);
+                        boolean unknown;
+                        try {
+                            unknown = cursor.next() && cursor.isNull(0);
+                        } finally {
+                            cursor.dispose();
+                        }
+                        if (!unknown) continue;
+                        // A failed earlier TTL purge must not resurrect old entries.
+                        DeletedMessageArchive.clearDialog(database, did);
+                        SQLitePreparedStatement state = database.executeFast("UPDATE dialogs SET ttl_period = ? WHERE did = ? AND ttl_period IS NULL");
+                        try {
+                            state.bindInteger(1, dialog.ttl_period);
+                            state.bindLong(2, did);
+                            state.step();
+                        } finally {
+                            state.dispose();
+                        }
+                    } catch (Exception e) {
+                        FileLog.e(e);
                     }
-                    if (!unknown) continue;
-                    // A failed earlier TTL purge must not resurrect old entries.
-                    DeletedMessageArchive.clearDialog(database, did);
-                    SQLitePreparedStatement state = database.executeFast("UPDATE dialogs SET ttl_period = ? WHERE did = ? AND ttl_period IS NULL");
-                    try {
-                        state.bindInteger(1, dialog.ttl_period);
-                        state.bindLong(2, did);
-                        state.step();
-                    } finally {
-                        state.dispose();
-                    }
-                } catch (Exception e) {
-                    FileLog.e(e);
                 }
+            } finally {
+                if (transactionStarted) database.commitTransaction();
             }
         });
     }
