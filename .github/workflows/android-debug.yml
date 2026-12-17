@@ -2,12 +2,44 @@ name: Android test APK
 
 on:
   workflow_dispatch:
+    inputs:
+      diagnose_run:
+        description: 'Optional: inspect logs of a previous run instead of building'
+        required: false
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  diagnose:
+    if: ${{ inputs.diagnose_run != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report previous build errors
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.diagnose_run }}
+        run: |
+          gh run view "$RUN_ID" --log > /tmp/previous-run.log
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          lines = Path('/tmp/previous-run.log').read_text(errors='replace').splitlines()
+          matches = [i for i, line in enumerate(lines) if re.search(r'error:|what went wrong|build failed|exception|failed|killed|daemon disappeared', line, re.I)]
+          chosen = sorted({j for i in matches[-30:] for j in range(max(0, i - 2), min(len(lines), i + 5))})
+          excerpt = '\n'.join(lines[i] for i in chosen)[-50000:]
+          if not excerpt:
+              excerpt = '\n'.join(lines[-60:])
+          for start in range(0, len(excerpt), 8000):
+              part = excerpt[start:start + 8000].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::warning title=Previous build log::' + part)
+          PY
+
   build:
+    if: ${{ inputs.diagnose_run == '' }}
     name: Build standalone debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 150
@@ -37,7 +69,10 @@ jobs:
           sudo apt-get install -y nasm
 
       - name: Build APK
-        run: ./gradlew :TMessagesProj_AppStandalone:assembleAfatDebug -PtelegramTestAbi=arm64-v8a --stacktrace --no-daemon 2>&1 | tee gradle-build.log
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :TMessagesProj_AppStandalone:assembleAfatDebug -PtelegramTestAbi=arm64-v8a --stacktrace --no-daemon 2>&1 | tee gradle-build.log
 
       - name: Report failure details
         if: failure()
