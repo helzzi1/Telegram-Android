@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standalone-only override of Telegram's Android 12+ launch animation. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/modegram_splash"
+    android:gravity="fill" />

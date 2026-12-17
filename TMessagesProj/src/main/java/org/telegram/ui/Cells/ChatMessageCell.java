@@ -63,6 +63,7 @@ import android.text.Layout;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
+import android.text.style.ImageSpan;
 import android.text.Spanned;
 import android.text.style.ReplacementSpan;
 import android.text.StaticLayout;
@@ -4393,7 +4394,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return true;
         }
 
-        if (checkReactionsTouchEvent(event)) {
+        if (!currentMessageObject.modeGramRetainedAfterDeletion && checkReactionsTouchEvent(event)) {
             return true;
         }
 
@@ -4416,7 +4417,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (!result) {
             result = checkTextBlockMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = checkRichLayoutMotionEvent(event);
         }
         if (currentMessageObject != null && currentMessageObject.richLayout != null && (currentMessageObject.richLayout.isHorizontallyDragging() || currentMessageObject.richLayout.isPressingLink())) {
@@ -4469,7 +4470,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (!result) {
             result = poll != null && poll.checkExplanationMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = checkTranscribeButtonMotionEvent(event);
         }
         if (!result) {
@@ -4484,13 +4485,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (!result) {
             result = checkLinkPreviewMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = checkInstantButtonMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = checkCommentButtonMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = checkGameMotionEvent(event);
         }
         if (!result) {
@@ -4499,19 +4500,19 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (!result) {
             result = checkPhotoImageMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = botKeyboard != null && botKeyboard.checkMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = poll != null && poll.checkPollMediaMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = poll != null && poll.checkPollButtonMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = giveawayMessageCell.checkMotionEvent(event);
         }
-        if (!result) {
+        if (!result && !currentMessageObject.modeGramRetainedAfterDeletion) {
             result = giveawayResultsMessageCell.checkMotionEvent(event);
         }
         if (!result) {
@@ -15294,6 +15295,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     public void onFailedDownload(String fileName, boolean canceled) {
+        if (!canceled && currentMessageObject != null && currentMessageObject.modeGramRetainedAfterDeletion
+                && currentMessageObject.putInDownloadsStore) {
+            Toast.makeText(getContext(), getString(R.string.ModeGramMediaDownloadFailed), Toast.LENGTH_LONG).show();
+            currentMessageObject.putInDownloadsStore = false;
+        }
         updateButtonState(true, documentAttachType == DOCUMENT_ATTACH_TYPE_AUDIO || documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC, false);
     }
 
@@ -15770,6 +15776,23 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
         }
         timeTextWidth = timeWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentTimeString, 0, currentTimeString == null ? 0 : currentTimeString.length()));
+        if (messageObject.modeGramRetainedAfterDeletion && currentTimeString != null) {
+            // Put the badge in the time line, inside the bubble. Reserve its
+            // actual width so it doesn't cover the message text or timestamp.
+            Drawable badge = ContextCompat.getDrawable(getContext(), R.drawable.modegram_deleted_message);
+            if (badge != null) {
+                int badgeSize = dp(14);
+                badge.setBounds(0, 0, badgeSize, badgeSize);
+                SpannableStringBuilder withBadge = new SpannableStringBuilder(currentTimeString);
+                withBadge.append(" \uFFFC");
+                int badgeStart = withBadge.length() - 1;
+                withBadge.setSpan(new ImageSpan(badge, ImageSpan.ALIGN_BOTTOM), badgeStart, badgeStart + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                currentTimeString = withBadge;
+                int badgeWidth = badgeSize + (int) Math.ceil(Theme.chat_timePaint.measureText(" "));
+                timeTextWidth += badgeWidth;
+                timeWidth += badgeWidth;
+            }
+        }
         if (currentMessageObject.scheduled && currentMessageObject.messageOwner.date == 0x7FFFFFFE || currentMessageObject.notime) {
             timeWidth -= dp(8);
         }
@@ -17530,7 +17553,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     @SuppressLint("WrongCall")
     @Override
     protected void onDraw(Canvas canvas) {
+        if (currentMessageObject == null || !currentMessageObject.modeGramRetainedAfterDeletion) {
+            drawInternal(canvas);
+            return;
+        }
+
+        int save = canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), 160);
         drawInternal(canvas);
+        canvas.restoreToCount(save);
     }
     public void drawInternal(Canvas canvas) {
         if (currentMessageObject == null) {

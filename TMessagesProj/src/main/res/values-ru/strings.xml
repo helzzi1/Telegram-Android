@@ -1,5 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ModeGramExplainFunction">Описание функции: %1$s</string>
+    <string name="ModeGramAntiDeletionShortInfo">Сохраняет подходящие полученные сообщения при удалении. При выключении старые копии останутся.</string>
+    <string name="ModeGramEditedHistoryShortInfo">Сохраняет прежний текст и подписи изменённых сообщений. Секретные и самоуничтожающиеся чаты исключены.</string>
+    <string name="ModeGramDeletedChatsShortInfo">Открывает сохранённые на устройстве копии удалённых чатов и сообщений. Файлы могут быть недоступны.</string>
+    <string name="ModeGramExpiringMediaShortInfo">Показывает данные полученных самоуничтожающихся фото и видео, а не сами файлы. Скачать их позже получится не всегда.</string>
+    <string name="ModeGramHideReadShortInfo">Старается скрыть прочтение чатов и просмотр историй. Ответы, реакции и другие устройства могут выдать активность; секретные чаты исключены.</string>
+    <string name="ModeGramGhostShortInfo">Скрывает обычные сигналы «в сети» и «печатает». Telegram или другие сеансы всё равно могут показать вас в сети.</string>
+    <string name="ModeGramFastDownloadShortInfo">Использует больше соединений для подходящих больших файлов. Ускорение не гарантировано; действует для новых загрузок.</string>
+
+    <string name="ModeGramFirstMessage">К первому сообщению</string>
+    <string name="ModeGramFastDownload">Быстрая загрузка</string>
+    <string name="ModeGramFastDownloadInfo">Использует дополнительные параллельные соединения для подходящих больших файлов и видео. Действует для новых загрузок. Скорость зависит от сети и Telegram; расход батареи может увеличиться. Автозагрузка не включается.</string>
+    <string name="ModeGramCopyPart">Копировать часть</string>
+    <string name="ModeGramCopyPartHint">Зажмите текст, выделите нужную часть и нажмите «Копировать».</string>
+    <string name="ModeGramDeviceAuthTitle">Подтвердите личность на телефоне</string>
+    <string name="ModeGramRecoveryEnable">Разрешить восстановление через блокировку телефона или поддерживаемую биометрию</string>
+    <string name="ModeGramRecoveryTitle">Новый пароль чата</string>
+    <string name="ModeGramRecoveryForgot">Забыли пароль?</string>
+    <string name="ModeGramDeviceAuthFailed">Подтверждение отменено или недоступно. Настройте блокировку телефона и попробуйте снова.</string>
+
+    <string name="ModeGramChatPasswordOld">Старый пароль</string>
+    <string name="ModeGramChatPasswordChange">Изменить пароль</string>
+
+    <string name="ModeGramSecuritySummary">Пароли на чаты</string>
+    <string name="ModeGramChatPasswordRemove">Снять пароль с чата</string>
+    <string name="ModeGramSecurity">Настройки безопасности</string>
+    <string name="ModeGramChatPasswordChoose">Выбрать чат</string>
+    <string name="ModeGramChatPasswordInfo">Выберите чат, чтобы установить, изменить или снять пароль. При установке можно включить восстановление через блокировку этого телефона или поддерживаемую биометрию. Восстановить пароль сможет любой, кто разблокирует телефон. При удалении блокировки, сбросе или замене телефона восстановление может стать недоступно. Пароли защищают интерфейс приложения, но не шифруют базу сообщений. Превью и уведомления остаются видимыми.</string>
+    <string name="ModeGramChatPasswordSaved">Изменение сохранено.</string>
+
+    <string name="ModeGramChatPasswordReplyOpen">Чтобы ответить, откройте чат и введите пароль.</string>
+    <string name="ModeGramChatPasswordRepeat">Повторите пароль</string>
+    <string name="ModeGramChatPasswordCreate">Установить пароль на чат</string>
+    <string name="ModeGramChatPasswordMismatch">Пароли не совпадают.</string>
+    <string name="ModeGramChatPasswordSaveFailed">Не удалось сохранить пароль или на этот чат он уже установлен.</string>
+
+    <string name="ModeGramChatPasswordTitle">Пароль чата</string>
+    <string name="ModeGramChatPasswordHint">Пароль</string>
+    <string name="ModeGramChatPasswordUnlock">Открыть</string>
+    <string name="ModeGramChatPasswordLength">Введите от 4 до 128 символов.</string>
+    <string name="ModeGramChatPasswordBlocked">Слишком много попыток. Повторите через 30 секунд.</string>
+    <string name="ModeGramChatPasswordIncorrect">Неверный пароль или пароль недоступен.</string>
+
+    <string name="ModeGramViewEdits">Посмотреть изменения</string>
+    <string name="ModeGramEditedHistory">История изменений сообщений</string>
+    <string name="ModeGramEditedHistoryInfo">Сохранять предыдущий текст и подписи, когда изменяется уже полученное сообщение. Чтобы посмотреть до 100 последних версий, зажмите изменённое сообщение. Прошлые изменения, секретные чаты и чаты с неизвестным или включённым автоудалением не сохраняются. Выключение не удаляет историю.</string>
+    <string name="ModeGramEditedHistoryEmpty">На этом устройстве предыдущий текст не сохранён. Сохраняются только изменения, полученные после включения функции.</string>
+    <string name="ModeGramEditedHistoryNoText">(Нет текста)</string>
+    <string name="ModeGramEditedHistoryLimit">Показано не более 100 последних версий.</string>
+
+    <string name="ModeGramExpiringMedia">Данные самоуничтожающихся медиа</string>
+    <string name="ModeGramExpiringMediaInfo">Здесь сохраняются только данные полученных фото и видео из обычных чатов, не сам файл. Telegram может больше не разрешать его скачать. Секретные чаты не поддерживаются.</string>
+    <string name="ModeGramDeletedChats">Копии удалённых чатов</string>
+    <string name="ModeGramDeletedChatsInfo">Показаны только сообщения, сохранённые на этом устройстве. Файлы скачиваются по нажатию и могут быть уже недоступны.</string>
+    <string name="ModeGramDeletedChatsEmpty">Сохранённых удалённых чатов нет.</string>
+    <string name="ModeGramLoadOlder">Загрузить более старые</string>
+    <string name="ModeGramFromYou">Вы</string>
+    <string name="ModeGramFromOthers">Собеседник</string>
+    <string name="ModeGramOpenMedia">Открыть или скачать файл</string>
+    <string name="ModeGramMediaDownloading">Скачивание. Когда оно завершится, нажмите на файл ещё раз.</string>
+    <string name="ModeGramMediaReady">Файл скачан. Нажмите ещё раз, чтобы открыть.</string>
+    <string name="ModeGramMediaDownloadFailed">Не удалось скачать файл. Проверьте интернет: возможно, файл больше недоступен в Telegram.</string>
+    <string name="ModeGramHideRead">Не отмечать сообщения и истории просмотренными</string>
+    <string name="ModeGramHideReadInfo">Пока включено, приложение старается не отправлять отметки о прочтении обычных чатов и просмотре историй с этого устройства. Истории могут оставаться непросмотренными в списке. Перед выключением закройте истории: при повторном просмотре отметка может отправиться. Ответы и реакции могут выдать вас. Другие устройства и действия тоже могут отправить отметки. Счётчики чатов убираются только на этом устройстве и могут вернуться после синхронизации. Секретные чаты и самоуничтожающиеся медиа исключены.</string>
+    <string name="ModeGramGhost">Режим призрака</string>
+    <string name="ModeGramGhostInfo">Не отправлять с этого устройства обычные сигналы «в сети» и «печатает». Telegram или другие сеансы всё равно могут показать вас в сети, особенно при отправке сообщений и других действиях. Настройка действует для всех аккаунтов на устройстве.</string>
+    <string name="ModeGramSettings">Настройки ModeGram</string>
+    <string name="ModeGramSettingsSummary">Сохранение удалённых сообщений</string>
+    <string name="ModeGramAntiDeletion">Сохранять удалённые сообщения</string>
+    <string name="ModeGramAntiDeletionInfo">Сохранять подходящие сообщения, которые устройство уже получило, при их удалении. При выключении новые копии не сохраняются, а ранее сохранённые остаются. Настройка действует для всех аккаунтов на этом устройстве.</string>
+    <string name="ModeGramRemoveLocalCopy">Удалить сохранённую копию</string>
+    <string name="ModeGramRemoveLocalCopyConfirm">Навсегда удалить сохранённую копию с этого устройства? Восстановить её из Telegram не получится.</string>
+    <string name="ModeGramClearDeletedArchive">Очистить сохранённые копии сообщений</string>
+    <string name="ModeGramClearDeletedArchiveConfirm">Навсегда удалить сохранённые удалённые сообщения, историю изменений и данные самоуничтожающихся медиа этого аккаунта? Восстановить удалённое из Telegram может быть невозможно.</string>
+    <string name="ModeGramDeletedArchiveCleared">Сохранённые удалённые сообщения очищены</string>
     <string name="AppName">Telegram</string>
     <string name="AppNameBeta">Telegram Beta</string>
     <string name="LanguageName">Русский</string>

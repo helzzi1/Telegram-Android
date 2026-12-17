@@ -20,6 +20,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.Keep;
 import androidx.recyclerview.widget.DefaultItemAnimator;
@@ -36,6 +37,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SaveToGallerySettingsHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.StatsController;
+import org.telegram.messenger.modegram.DeletedMessageArchive;
 import org.telegram.messenger.voip.Instance;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -106,6 +108,8 @@ public class DataSettingsActivity extends BaseFragment {
     @Keep
     private int clearDraftsRow;
     private int clearDraftsSectionRow;
+    private int modeGramClearArchiveRow = -1;
+    private int modeGramClearArchiveSectionRow = -1;
     private int saveToGallerySectionRow;
     @Keep
     private int saveToGalleryPeerRow;
@@ -201,6 +205,8 @@ public class DataSettingsActivity extends BaseFragment {
         proxySection2Row = rowCount++;
         clearDraftsRow = rowCount++;
         clearDraftsSectionRow = rowCount++;
+        modeGramClearArchiveRow = DeletedMessageArchive.CAPTURE_ENABLED ? rowCount++ : -1;
+        modeGramClearArchiveSectionRow = DeletedMessageArchive.CAPTURE_ENABLED ? rowCount++ : -1;
 
         if (listAdapter != null && fullNotify) {
             listAdapter.notifyDataSetChanged();
@@ -582,6 +588,22 @@ public class DataSettingsActivity extends BaseFragment {
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(SharedConfig.isAutoplayVideo());
                 }
+            } else if (position == modeGramClearArchiveRow) {
+                if (getParentActivity() == null) {
+                    return;
+                }
+                AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+                builder.setTitle(LocaleController.getString(R.string.ModeGramClearDeletedArchive));
+                builder.setMessage(LocaleController.getString(R.string.ModeGramClearDeletedArchiveConfirm));
+                builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+                builder.setPositiveButton(LocaleController.getString(R.string.Delete), (dialog, which) ->
+                        getMessagesStorage().clearModeGramDeletedArchive(success -> {
+                            if (getParentActivity() != null) {
+                                Toast.makeText(getParentActivity(), LocaleController.getString(success
+                                        ? R.string.ModeGramDeletedArchiveCleared : R.string.ErrorOccurred), Toast.LENGTH_SHORT).show();
+                            }
+                        }));
+                showDialog(builder.create());
             } else if (position == clearDraftsRow) {
                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                 builder.setTitle(LocaleController.getString(R.string.AreYouSureClearDraftsTitle));
@@ -731,6 +753,9 @@ public class DataSettingsActivity extends BaseFragment {
                         textCell.setCanDisable(true);
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_text_RedRegular);
                         textCell.setText(LocaleController.getString(R.string.ResetAutomaticMediaDownload), false);
+                    } else if (position == modeGramClearArchiveRow) {
+                        textCell.setIcon(0);
+                        textCell.setText(LocaleController.getString(R.string.ModeGramClearDeletedArchive), false);
                     } else if (position == clearDraftsRow) {
                         textCell.setIcon(0);
                         textCell.setText(LocaleController.getString(R.string.PrivacyDeleteCloudDrafts), false);
@@ -891,7 +916,7 @@ public class DataSettingsActivity extends BaseFragment {
         }
 
         public boolean isRowEnabled(int position) {
-            return position == mobileRow || position == roamingRow || position == wifiRow || position == storageUsageRow || position == useLessDataForCallsRow || position == dataUsageRow || position == proxyRow || position == clearDraftsRow ||
+            return position == mobileRow || position == roamingRow || position == wifiRow || position == storageUsageRow || position == useLessDataForCallsRow || position == dataUsageRow || position == proxyRow || position == clearDraftsRow || position == modeGramClearArchiveRow ||
                     position == enableCacheStreamRow || position == enableStreamRow || position == enableAllStreamRow || position == enableMkvRow || position == autoplayVideoRow || position == autoplayGifsRow ||
                     position == storageNumRow || position == saveToGalleryGroupsRow || position == saveToGalleryPeerRow || position == saveToGalleryChannelsRow || position == resetDownloadRow;
         }
@@ -934,7 +959,7 @@ public class DataSettingsActivity extends BaseFragment {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == mediaDownloadSection2Row || position == usageSection2Row || position == callsSection2Row || position == proxySection2Row || position == autoplaySectionRow || position == clearDraftsSectionRow || position == saveToGalleryDividerRow) {
+            if (position == mediaDownloadSection2Row || position == usageSection2Row || position == callsSection2Row || position == proxySection2Row || position == autoplaySectionRow || position == clearDraftsSectionRow || position == modeGramClearArchiveSectionRow || position == saveToGalleryDividerRow) {
                 return 0;
             } else if (position == mediaDownloadSectionRow || position == streamSectionRow || position == callsSectionRow || position == usageSectionRow || position == proxySectionRow || position == autoplayHeaderRow || position == saveToGallerySectionRow) {
                 return 2;

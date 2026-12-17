@@ -1193,6 +1193,16 @@ public class PopupNotificationActivity extends Activity implements NotificationC
         }
     }
 
+    private void removeModeGramProtectedPopupMessages() {
+        for (int i = popupMessages.size() - 1; i >= 0; i--) {
+            MessageObject message = popupMessages.get(i);
+            if (org.telegram.messenger.modegram.ChatPasswordStore.isLocked(
+                    UserConfig.getInstance(message.currentAccount).getClientUserId(), message.getDialogId())) {
+                popupMessages.remove(i);
+            }
+        }
+    }
+
     private void handleIntent(Intent intent) {
         isReply = intent != null && intent.getBooleanExtra("force", false);
         popupMessages.clear();
@@ -1209,6 +1219,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
                 }
             }
         }
+        removeModeGramProtectedPopupMessages();
         KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
         if (km.inKeyguardRestrictedInputMode() || !ApplicationLoader.isScreenOn) {
             getWindow().addFlags(
@@ -1478,6 +1489,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
                         popupMessages.addAll(NotificationsController.getInstance(a).popupMessages);
                     }
                 }
+                removeModeGramProtectedPopupMessages();
                 getNewMessage();
                 if (!popupMessages.isEmpty()) {
                     for (int a = 0; a < 3; a++) {

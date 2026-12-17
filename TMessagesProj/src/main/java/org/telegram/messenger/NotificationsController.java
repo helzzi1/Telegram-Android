@@ -70,6 +70,7 @@ import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
 import org.telegram.messenger.utils.tlutils.TlUtils;
 import org.telegram.messenger.voip.VoIPGroupNotification;
+import org.telegram.messenger.modegram.ChatPasswordStore;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
@@ -562,6 +563,7 @@ public class NotificationsController extends BaseController implements Notificat
             for (int a = 0; a < pushMessages.size(); a++) {
                 MessageObject messageObject = pushMessages.get(a);
                 long dialog_id = messageObject.getDialogId();
+                if (ChatPasswordStore.isLocked(getUserConfig().getClientUserId(), dialog_id)) continue;
                 if (messageObject.messageOwner.mentioned && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionPinMessage ||
                         DialogObject.isEncryptedDialog(dialog_id) || messageObject.messageOwner.peer_id.channel_id != 0 && !messageObject.isSupergroup()) {
                     continue;
@@ -5215,8 +5217,9 @@ public class NotificationsController extends BaseController implements Notificat
             }
 
             NotificationCompat.Action wearReplyAction = null;
+            boolean modeGramPasswordProtected = ChatPasswordStore.isLocked(getUserConfig().getClientUserId(), dialogId);
 
-            if ((!isChannel || isSupergroup) && canReply && !SharedConfig.isWaitingForPasscodeEnter && selfUserId != dialogId && !UserObject.isReplyUser(dialogId) && MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(dialogId) <= 0) {
+            if (!modeGramPasswordProtected && (!isChannel || isSupergroup) && canReply && !SharedConfig.isWaitingForPasscodeEnter && selfUserId != dialogId && !UserObject.isReplyUser(dialogId) && MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(dialogId) <= 0) {
                 Intent replyIntent = new Intent(ApplicationLoader.applicationContext, WearReplyReceiver.class);
                 replyIntent.putExtra("dialog_id", dialogId);
                 replyIntent.putExtra("max_id", maxId);
@@ -5615,6 +5618,19 @@ public class NotificationsController extends BaseController implements Notificat
             }
             intent.putExtra("currentAccount", currentAccount);
             PendingIntent contentIntent = PendingIntent.getActivity(ApplicationLoader.applicationContext, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_ONE_SHOT);
+            if (modeGramPasswordProtected && (!isChannel || isSupergroup) && canReply &&
+                    !SharedConfig.isWaitingForPasscodeEnter && selfUserId != dialogId && !UserObject.isReplyUser(dialogId) &&
+                    getMessagesController().getSendPaidMessagesStars(dialogId) <= 0) {
+                // Open the guarded chat first; never accept a RemoteInput reply
+                // whose contents could be sent before password verification.
+                Intent protectedReplyIntent = new Intent(intent);
+                protectedReplyIntent.setAction(intent.getAction() + "_modegram_reply");
+                PendingIntent protectedReply = PendingIntent.getActivity(ApplicationLoader.applicationContext, internalId,
+                        protectedReplyIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                wearReplyAction = new NotificationCompat.Action.Builder(R.drawable.ic_reply_icon,
+                        LocaleController.getString(R.string.Reply), protectedReply)
+                        .setShowsUserInterface(true).build();
+            }
 
             NotificationCompat.WearableExtender wearableExtender = new NotificationCompat.WearableExtender();
             if (wearReplyAction != null) {

@@ -36,13 +36,18 @@
     <application
         android:icon="@mipmap/ic_launcher_sa"
         android:roundIcon="@mipmap/ic_launcher_sa"
-        android:label="@string/AppName"
+        android:label="@string/ModeGramAppName"
         android:theme="@style/Theme.TMessages.Start"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:supportsRtl="false"
         android:requestLegacyExternalStorage="true"
         tools:replace="android:supportsRtl">
+
+        <activity-alias
+            android:name="org.telegram.messenger.DefaultIcon"
+            android:icon="@mipmap/ic_launcher_sa"
+            android:roundIcon="@mipmap/ic_launcher_sa" />
 
         <activity-alias
             android:enabled="false"

@@ -2772,6 +2772,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     final boolean scheduledOnline = scheduleDate == 0x7FFFFFFE;
                     final Runnable send = () -> {
                         getConnectionsManager().sendRequest(req, (response, error) -> {
+                            if (error == null && response != null && scheduleDate == 0) {
+                                getMessagesController().requestModeGramOfflineAfterSend();
+                            }
                             if (error == null) {
                                 SparseLongArray newMessagesByIds = new SparseLongArray();
                                 TLRPC.Updates updates = (TLRPC.Updates) response;
@@ -7749,6 +7752,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
 
         getConnectionsManager().sendRequest(request, (response, error) -> {
+            if (error == null && response != null && !scheduled &&
+                    (request instanceof TLRPC.TL_messages_sendMultiMedia || request instanceof TLRPC.TL_messages_sendMedia)) {
+                getMessagesController().requestModeGramOfflineAfterSend();
+            }
             if (error != null && FileRefController.isFileRefError(error.text)) {
                 final int fileRefIndex = FileRefController.getFileRefErrorIndex(error.text);
                 if (parentObjects != null) {
@@ -8140,6 +8147,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
 
         newMsgObj.reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
+            if (error == null && response != null && !scheduled &&
+                    (req instanceof TLRPC.TL_messages_sendMessage || req instanceof TLRPC.TL_messages_sendMedia ||
+                            req instanceof TLRPC.TL_messages_forwardMessages)) {
+                getMessagesController().requestModeGramOfflineAfterSend();
+            }
             if (error != null && (req instanceof TLRPC.TL_messages_sendMedia || req instanceof TL_ephemeral.TL_sendMessage || req instanceof TLRPC.TL_messages_editMessage || req instanceof TLRPC.TL_messages_addPollAnswer) && FileRefController.isFileRefError(error.text)) {
                 if (FileRefController.isFileRefErrorCover(error.text)) {
                     if (removeCoverFromRequest(req)) {

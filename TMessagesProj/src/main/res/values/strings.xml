@@ -1,5 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ModeGramExplainFunction">Show description: %1$s</string>
+    <string name="ModeGramAntiDeletionShortInfo">Keeps eligible messages already received on this device when they are deleted. Turning this off keeps existing copies.</string>
+    <string name="ModeGramEditedHistoryShortInfo">Saves earlier text and captions of eligible edited messages. Secret and expiring chats are excluded.</string>
+    <string name="ModeGramDeletedChatsShortInfo">Opens locally saved copies of deleted chats and messages. Files may no longer be available.</string>
+    <string name="ModeGramExpiringMediaShortInfo">Shows metadata of received self-destructing photos and videos, not the files. Downloading later is not guaranteed.</string>
+    <string name="ModeGramHideReadShortInfo">Tries to hide chat read receipts and story views. Replies, reactions and other devices can reveal activity; secret chats are excluded.</string>
+    <string name="ModeGramGhostShortInfo">Suppresses normal online and typing signals. Telegram or other sessions can still show you online.</string>
+    <string name="ModeGramFastDownloadShortInfo">Uses more parallel connections for eligible large downloads. Speed is not guaranteed; applies to new downloads.</string>
+
+    <string name="ModeGramFirstMessage">Go to first message</string>
+    <string name="ModeGramFastDownload">Fast downloads</string>
+    <string name="ModeGramFastDownloadInfo">Uses additional parallel connections for eligible large files and videos. Takes effect for new downloads. Speed depends on the network and Telegram; it may use more battery. Automatic downloads are not enabled.</string>
+    <string name="ModeGramCopyPart">Copy part</string>
+    <string name="ModeGramCopyPartHint">Touch and hold the text, adjust the selection, then tap Copy.</string>
+    <string name="ModeGramDeviceAuthTitle">Confirm device identity</string>
+    <string name="ModeGramRecoveryEnable">Allow recovery with this device’s screen lock or supported biometrics</string>
+    <string name="ModeGramRecoveryTitle">Set a new chat password</string>
+    <string name="ModeGramRecoveryForgot">Forgot password?</string>
+    <string name="ModeGramDeviceAuthFailed">Device authentication was cancelled or unavailable. Set up a screen lock and try again.</string>
+
+    <string name="ModeGramChatPasswordOld">Current password</string>
+    <string name="ModeGramChatPasswordChange">Change password</string>
+
+    <string name="ModeGramSecuritySummary">Chat passwords</string>
+    <string name="ModeGramChatPasswordRemove">Remove chat password</string>
+    <string name="ModeGramSecurity">Security settings</string>
+    <string name="ModeGramChatPasswordChoose">Choose a chat</string>
+    <string name="ModeGramChatPasswordInfo">Choose a chat to set, change or remove its password. At setup you can enable recovery using this device’s screen lock or supported biometrics. Anyone who can unlock this device may recover the password. Removing the screen lock, resetting or replacing the device can make recovery unavailable. Chat passwords protect the app interface, not the message database. Message previews and notifications remain visible.</string>
+    <string name="ModeGramChatPasswordSaved">Change saved.</string>
+
+    <string name="ModeGramChatPasswordReplyOpen">Open the chat and enter its password to reply.</string>
+    <string name="ModeGramChatPasswordRepeat">Confirm password</string>
+    <string name="ModeGramChatPasswordCreate">Set chat password</string>
+    <string name="ModeGramChatPasswordMismatch">Passwords do not match.</string>
+    <string name="ModeGramChatPasswordSaveFailed">Could not save the password, or this chat already has one.</string>
+
+    <string name="ModeGramChatPasswordTitle">Chat password</string>
+    <string name="ModeGramChatPasswordHint">Password</string>
+    <string name="ModeGramChatPasswordUnlock">Unlock</string>
+    <string name="ModeGramChatPasswordLength">Enter 4 to 128 characters.</string>
+    <string name="ModeGramChatPasswordBlocked">Too many attempts. Try again in 30 seconds.</string>
+    <string name="ModeGramChatPasswordIncorrect">Incorrect password or password unavailable.</string>
+
+    <string name="ModeGramViewEdits">View changes</string>
+    <string name="ModeGramEditedHistory">Edited message history</string>
+    <string name="ModeGramEditedHistoryInfo">Save previous text and captions when an already cached message is edited. Long-press an edited message to view up to 100 recent versions. Earlier edits, secret chats and chats with unknown or active auto-delete are not saved. Turning this off keeps existing history.</string>
+    <string name="ModeGramEditedHistoryEmpty">No previous text was saved on this device. Only edits received while the feature was enabled can be saved.</string>
+    <string name="ModeGramEditedHistoryNoText">(No text)</string>
+    <string name="ModeGramEditedHistoryLimit">Showing up to 100 recent versions.</string>
+
+    <string name="ModeGramExpiringMedia">Expiring media details</string>
+    <string name="ModeGramExpiringMediaInfo">Only details of received cloud photos and videos are saved here, not the file. Telegram may no longer allow the file to be downloaded. Secret chats are not supported.</string>
+    <string name="ModeGramDeletedChats">Deleted chat copies</string>
+    <string name="ModeGramDeletedChatsInfo">Only locally retained messages are shown. Files are downloaded only when tapped and may no longer be available.</string>
+    <string name="ModeGramDeletedChatsEmpty">No saved deleted chats.</string>
+    <string name="ModeGramLoadOlder">Load older messages</string>
+    <string name="ModeGramFromYou">You</string>
+    <string name="ModeGramFromOthers">Other participant</string>
+    <string name="ModeGramOpenMedia">Open or download file</string>
+    <string name="ModeGramMediaDownloading">Downloading. Tap the file again when it is ready.</string>
+    <string name="ModeGramMediaReady">File downloaded. Tap it again to open.</string>
+    <string name="ModeGramMediaDownloadFailed">Could not download this file. Check your connection; the file may no longer be available on Telegram.</string>
+    <string name="ModeGramHideRead">Do not mark messages or stories as read</string>
+    <string name="ModeGramHideReadInfo">Prevents automatic read receipts for ordinary chats and story views from this device while enabled. Story rings may remain unread. Close stories before turning this off; viewing them again can send a view. Replies and reactions can reveal you. Other devices and actions may still send receipts. Chat unread counters are cleared only locally and may return after syncing. Secret chats and self-destructing media are excluded.</string>
+    <string name="ModeGramGhost">Ghost mode</string>
+    <string name="ModeGramGhostInfo">Avoid sending online status and ordinary typing indicators from this device. Telegram or other sessions may still show you online, especially when you send messages or interact. Applies to all accounts on this device.</string>
+    <string name="ModeGramSettings">ModeGram Settings</string>
+    <string name="ModeGramSettingsSummary">Deleted message retention</string>
+    <string name="ModeGramAntiDeletion">Keep deleted messages</string>
+    <string name="ModeGramAntiDeletionInfo">Keep eligible messages that this device has already received when they are deleted. Turning this off stops new copies but does not remove existing ones. Applies to all accounts on this device.</string>
+    <string name="ModeGramRemoveLocalCopy">Remove saved copy</string>
+    <string name="ModeGramRemoveLocalCopyConfirm">Permanently remove this saved copy from this device? It cannot be restored from Telegram.</string>
+    <string name="ModeGramClearDeletedArchive">Clear saved message copies</string>
+    <string name="ModeGramClearDeletedArchiveConfirm">Permanently remove saved deleted messages, edit history and expiring media details for this account? Items already deleted from Telegram may not be recoverable.</string>
+    <string name="ModeGramDeletedArchiveCleared">Saved deleted messages cleared</string>
     <string name="AppName">Telegram</string>
     <string name="AppNameBeta">Telegram Beta</string>
     <string name="LanguageName">English</string>

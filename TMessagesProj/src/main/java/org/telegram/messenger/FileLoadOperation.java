@@ -10,6 +10,7 @@ package org.telegram.messenger;
 
 import android.os.SystemClock;
 
+import org.telegram.messenger.modegram.ModeGramSettings;
 import org.telegram.messenger.utils.ImmutableByteArrayOutputStream;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
@@ -860,6 +861,15 @@ public class FileLoadOperation {
             downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
             int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
             currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
+            // Keep Telegram's shared native byte budget and its server-side limits intact.
+            // Only ordinary large documents use extra connections; preloads, encrypted
+            // files, stories and small assets keep the original scheduling.
+            if (ModeGramSettings.isFastDownloadEnabled() && totalBytesCount >= bigFileSizeFrom
+                    && location instanceof TLRPC.TL_inputDocumentFileLocation && allowDisordererFileSave
+                    && !isStory && !isStream && !forceSmallChunk) {
+                downloadConnectionsCount = Math.max(downloadConnectionsCount, 4);
+                currentMaxDownloadRequests = Math.max(currentMaxDownloadRequests, 8);
+            }
         }
     }
 

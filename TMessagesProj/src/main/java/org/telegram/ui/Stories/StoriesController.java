@@ -42,6 +42,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.VideoEditedInfo;
+import org.telegram.messenger.modegram.ModeGramSettings;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
@@ -1330,6 +1331,8 @@ public class StoriesController {
             return false;
         }
         final long dialogId = DialogObject.getPeerDialogId(userStories.peer);
+        // Do not advance local/server read state: it must not be queued and sent later.
+        if (dialogId != getSelfUserId() && ModeGramSettings.isHideReadEnabled()) return false;
         if (storyItem.justUploaded) {
             storyItem.justUploaded = false;
         }
@@ -3767,6 +3770,8 @@ public class StoriesController {
         }
 
         protected boolean markAsRead(int storyId) {
+            // Profile/archive stories use a separate view-count request.
+            if (dialogId != UserConfig.getInstance(currentAccount).getClientUserId() && ModeGramSettings.isHideReadEnabled()) return false;
             if (seenStories.contains(storyId)) return false;
             seenStories.add(storyId);
             saveCache();

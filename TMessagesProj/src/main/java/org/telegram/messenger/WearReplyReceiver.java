@@ -13,9 +13,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.widget.Toast;
 
 import androidx.core.app.RemoteInput;
 
+import org.telegram.messenger.modegram.ChatPasswordStore;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
@@ -42,6 +44,13 @@ public class WearReplyReceiver extends BroadcastReceiver {
             return;
         }
         AccountInstance accountInstance = AccountInstance.getInstance(currentAccount);
+        // Old notification actions can survive a newly enabled chat lock. Never
+        // send from one of them without going through the protected chat.
+        if (ChatPasswordStore.isLocked(accountInstance.getUserConfig().getClientUserId(), dialogId)) {
+            AndroidUtilities.runOnUIThread(() -> Toast.makeText(ApplicationLoader.applicationContext,
+                    LocaleController.getString(R.string.ModeGramChatPasswordReplyOpen), Toast.LENGTH_LONG).show());
+            return;
+        }
         if (DialogObject.isUserDialog(dialogId)) {
             TLRPC.User user = accountInstance.getMessagesController().getUser(dialogId);
             if (user == null) {
@@ -71,6 +80,12 @@ public class WearReplyReceiver extends BroadcastReceiver {
     }
 
     private void sendMessage(AccountInstance accountInstance, CharSequence text, long dialog_id, long topicId, int max_id, int[] voiceMsgIds) {
+        // The chat may have become locked while its user/chat data was loading.
+        if (ChatPasswordStore.isLocked(accountInstance.getUserConfig().getClientUserId(), dialog_id)) {
+            AndroidUtilities.runOnUIThread(() -> Toast.makeText(ApplicationLoader.applicationContext,
+                    LocaleController.getString(R.string.ModeGramChatPasswordReplyOpen), Toast.LENGTH_LONG).show());
+            return;
+        }
         MessageObject replyToMsgId = null;
         MessageObject replyToTopMsgId = null;
         if (max_id != 0) {

@@ -11734,7 +11734,17 @@ public class ChatActivityEnterView extends FrameLayout implements
         isRecordingStateChanged();
     }
 
+    private boolean modeGramBlockedPopupReply() {
+        if (!(parentActivity instanceof org.telegram.ui.PopupNotificationActivity) ||
+                !org.telegram.messenger.modegram.ChatPasswordStore.isLocked(
+                        UserConfig.getInstance(currentAccount).getClientUserId(), dialog_id)) return false;
+        android.widget.Toast.makeText(getContext(), LocaleController.getString(R.string.ModeGramChatPasswordReplyOpen),
+                android.widget.Toast.LENGTH_LONG).show();
+        return true;
+    }
+
     public boolean sendMessage() {
+        if (modeGramBlockedPopupReply()) return false;
         if (dictation != null && dictation.isBusy()) {
             return false; // [DICTATION] Enhance / style in progress: never send the old text
         }
@@ -11767,9 +11777,11 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     protected boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, boolean allowConfirm) {
+        if (modeGramBlockedPopupReply()) return false;
         final boolean allowConfirmFinal = allowConfirm && !animatorEphemeralMessageVisibility.getValue();
 
         final Runnable send = () -> {
+            if (modeGramBlockedPopupReply()) return;
             if (slowModeTimer == Integer.MAX_VALUE && !isInScheduleMode()) {
                 if (delegate != null) {
                     delegate.scrollToSendingMessage();
@@ -12263,6 +12275,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public boolean processSendingText(CharSequence text, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars) {
+        if (modeGramBlockedPopupReply()) return false;
         if (replyingQuote != null && parentFragment != null && replyingQuote.outdated) {
             parentFragment.showQuoteMessageUpdate();
             return false;
