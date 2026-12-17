@@ -5432,6 +5432,59 @@ public class MessagesStorage extends BaseController {
         });
     }
 
+    /** Find a local preview after a saved copy is removed, without changing Telegram's dialog state. */
+    public void loadModeGramDialogPreview(long dialogId, Utilities.Callback<TLRPC.Message> callback) {
+        storageQueue.postRunnable(() -> {
+            TLRPC.Message latest = null;
+            boolean loaded = false;
+            SQLiteCursor cursor = null;
+            try {
+                cursor = database.queryFinalized("SELECT data, mid, date, read_state, send_state FROM messages_v2 " +
+                        "WHERE uid = ? AND date != 0 ORDER BY date DESC, mid DESC LIMIT 1", dialogId);
+                if (cursor.next()) {
+                    NativeByteBuffer data = cursor.byteBufferValue(0);
+                    if (data != null) {
+                        try {
+                            latest = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                            if (latest != null) {
+                                latest.readAttachPath(data, getUserConfig().clientUserId);
+                                latest.id = cursor.intValue(1);
+                                latest.date = cursor.intValue(2);
+                                MessageObject.setUnreadFlags(latest, cursor.intValue(3));
+                                latest.send_state = cursor.intValue(4);
+                                latest.dialog_id = dialogId;
+                            }
+                        } finally {
+                            data.reuse();
+                        }
+                    }
+                }
+                cursor.dispose();
+                cursor = null;
+                ArrayList<DeletedMessageArchive.Entry> entries = DeletedMessageArchive.listWindow(
+                        database, dialogId, 1, Integer.MAX_VALUE, 1, false);
+                if (!entries.isEmpty()) {
+                    TLRPC.Message saved = DeletedMessageArchive.decode(entries.get(0), dialogId, getUserConfig().clientUserId);
+                    if (saved != null && (latest == null || saved.date > latest.date ||
+                            (saved.date == latest.date && saved.id > latest.id))) {
+                        saved.modeGramRetainedAfterDeletion = true;
+                        saved.unread = false;
+                        saved.media_unread = false;
+                        saved.mentioned = false;
+                        latest = saved;
+                    }
+                }
+                loaded = true;
+            } catch (Exception e) {
+                FileLog.e(e);
+            } finally {
+                if (cursor != null) cursor.dispose();
+            }
+            final TLRPC.Message result = latest;
+            if (loaded) AndroidUtilities.runOnUIThread(() -> callback.run(result));
+        });
+    }
+
     /** Remove one archived copy without issuing a Telegram delete request. */
     public void removeModeGramArchivedMessage(long dialogId, int messageId, Utilities.Callback<Boolean> callback) {
         storageQueue.postRunnable(() -> {

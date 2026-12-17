@@ -35357,12 +35357,15 @@ public class ChatActivity extends BaseFragment implements
                             if (getParentActivity() != null) {
                                 android.widget.Toast.makeText(getParentActivity(), LocaleController.getString(R.string.ErrorOccurred), android.widget.Toast.LENGTH_SHORT).show();
                             }
-                        } else if (!isFinishing() && dialog_id == localDialogId) {
-                            MessageObject current = messagesDict[0].get(localCopy.getId());
-                            if (current != null && current.modeGramRetainedAfterDeletion) {
-                                ArrayList<Integer> ids = new ArrayList<>();
-                                ids.add(localCopy.getId());
-                                processDeletedMessages(ids, ChatObject.isChannel(currentChat) ? -dialog_id : 0, false, false);
+                        } else {
+                            getMessagesController().refreshModeGramDialogPreview(localDialogId, localCopy.getId());
+                            if (!isFinishing() && dialog_id == localDialogId) {
+                                MessageObject current = messagesDict[0].get(localCopy.getId());
+                                if (current != null && current.modeGramRetainedAfterDeletion) {
+                                    ArrayList<Integer> ids = new ArrayList<>();
+                                    ids.add(localCopy.getId());
+                                    processDeletedMessages(ids, ChatObject.isChannel(currentChat) ? -dialog_id : 0, false, false);
+                                }
                             }
                         }
                     });

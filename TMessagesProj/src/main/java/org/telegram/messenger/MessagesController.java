@@ -7436,6 +7436,37 @@ public class MessagesController extends BaseController implements NotificationCe
         return inputWallPaper;
     }
 
+    /** Refresh only the visible dialog preview after a local archive copy is forgotten. */
+    public void refreshModeGramDialogPreview(long dialogId, int removedId) {
+        ArrayList<MessageObject> shown = dialogMessage.get(dialogId);
+        if (shown == null || shown.isEmpty() || shown.get(0) == null || shown.get(0).getId() != removedId) return;
+        final MessageObject expected = shown.get(0);
+        getMessagesStorage().loadModeGramDialogPreview(dialogId, message -> {
+            ArrayList<MessageObject> current = dialogMessage.get(dialogId);
+            // A newer server update or a different preview wins over this async result.
+            if (current == null || current.isEmpty() || current.get(0) != expected) return;
+            for (MessageObject old : current) {
+                if (old == null) continue;
+                if (dialogMessagesByIds.get(old.getId()) == old) dialogMessagesByIds.remove(old.getId());
+                long randomId = old.messageOwner.random_id;
+                if (randomId != 0 && dialogMessagesByRandomIds.get(randomId) == old) dialogMessagesByRandomIds.remove(randomId);
+            }
+            if (message == null) {
+                dialogMessage.remove(dialogId);
+            } else {
+                MessageObject replacement = new MessageObject(currentAccount, message, true, false);
+                ArrayList<MessageObject> replacements = new ArrayList<>();
+                replacements.add(replacement);
+                dialogMessage.put(dialogId, replacements);
+                if (message.peer_id != null && message.peer_id.channel_id == 0) {
+                    dialogMessagesByIds.put(message.id, replacement);
+                    if (message.random_id != 0) dialogMessagesByRandomIds.put(message.random_id, replacement);
+                }
+            }
+            getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+        });
+    }
+
     public void markDialogMessageAsDeleted(long dialogId, ArrayList<Integer> messages) {
         ArrayList<MessageObject> objs = dialogMessage.get(dialogId);
         if (objs != null) {
