@@ -5511,6 +5511,10 @@ public class MessagesStorage extends BaseController {
                         modeGramPreview.addAll(DeletedMessageArchive.captureCachedHistory(database, did,
                                 Integer.MAX_VALUE, System.currentTimeMillis() / 1000L, 100));
                         if (messagesOnly == 0) DeletedMessageArchive.markDeletedDialog(database, did);
+                    } else if (did != 0 && !DialogObject.isEncryptedDialog(did)) {
+                        // Disabling capture must not erase copies saved earlier.
+                        // Preserve their visibility if the normal dialog is removed.
+                        if (messagesOnly == 0) DeletedMessageArchive.markDeletedDialog(database, did);
                     } else {
                         DeletedMessageArchive.clearDialog(database, did);
                         if (DeletedMessageArchive.CAPTURE_ENABLED && did != 0) {

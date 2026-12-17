@@ -46,7 +46,9 @@ class HistoryRetentionTest(unittest.TestCase):
         self.assertIn('ModeGramSettings.isAntiDeletionEnabled()', part)
         self.assertLess(part.index('captureCachedHistory(database, did'),
                         part.index('DELETE FROM messages_v2 WHERE uid = '))
-        self.assertIn('} else {\n                        DeletedMessageArchive.clearDialog(database, did);', part)
+        disabled = part[part.index('} else if (did != 0 && !DialogObject.isEncryptedDialog(did))'):part.index('} else {\n                        DeletedMessageArchive.clearDialog(database, did);')]
+        self.assertIn('markDeletedDialog(database, did)', disabled)
+        self.assertNotIn('clearDialog(database, did)', disabled)
         self.assertIn('messagesOnly == 1 && !modeGramPreview.isEmpty()', part)
 
 
