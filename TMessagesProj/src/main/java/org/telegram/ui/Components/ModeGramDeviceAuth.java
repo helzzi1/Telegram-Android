@@ -91,8 +91,7 @@ public final class ModeGramDeviceAuth {
                                 @Override public void onAuthenticationError(int error, CharSequence message) {
                                     if (active != Request.this || credentialStarted) return;
                                     if (error == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
-                                            error == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_CANCELED ||
-                                            error == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_NEGATIVE_BUTTON) {
+                                            error == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_CANCELED) {
                                         finish(false);
                                     } else {
                                         startCredential();

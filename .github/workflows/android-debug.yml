@@ -68,6 +68,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y nasm
 
+      - name: Check Android Java compilation
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :TMessagesProj:compileDebugJavaWithJavac --stacktrace --no-daemon 2>&1 | tee gradle-build.log
+
       - name: Build APK
         shell: bash
         run: |
