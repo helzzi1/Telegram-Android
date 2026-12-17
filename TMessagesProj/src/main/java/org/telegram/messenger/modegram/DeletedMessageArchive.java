@@ -27,7 +27,7 @@ public final class DeletedMessageArchive {
         public final byte[] data;
         public final long deletedAt;
 
-        private Entry(int messageId, byte[] data, long deletedAt) {
+        Entry(int messageId, byte[] data, long deletedAt) {
             this.messageId = messageId;
             this.data = data;
             this.deletedAt = deletedAt;
@@ -50,6 +50,9 @@ public final class DeletedMessageArchive {
         if (!CAPTURE_ENABLED || !ModeGramSettings.isAntiDeletionEnabled() || messageIds == null) {
             return captured;
         }
+        // Expiring cloud media needs a separate metadata-only archive: Telegram
+        // may replace the original media with a placeholder rather than delete it.
+        ExpiringMediaArchive.capture(db, dialogId, messageIds, deletedAt);
         // The first successful capture creates/verifies the table. All rows
         // in this batch use the same database on the same storage queue.
         boolean tableReady = false;
@@ -89,6 +92,39 @@ public final class DeletedMessageArchive {
             }
         }
         return captured;
+    }
+
+    /**
+     * Archive cached history in bounded batches before a chat/history deletion.
+     * Only the most recent previewLimit IDs are returned for UI refresh; older
+     * saved rows remain in the archive for paged history. No network is used.
+     */
+    public static ArrayList<Integer> captureCachedHistory(SQLiteDatabase db, long dialogId, int maxId,
+                                                           long deletedAt, int previewLimit) throws SQLiteException {
+        ArrayList<Integer> preview = new ArrayList<>();
+        if (!CAPTURE_ENABLED || !ModeGramSettings.isAntiDeletionEnabled() || dialogId == 0
+                || DialogObject.isEncryptedDialog(dialogId) || maxId <= 0) return preview;
+        long before = (long) maxId + 1;
+        while (before > 1) {
+            ArrayList<Integer> ids = new ArrayList<>(200);
+            SQLiteCursor cursor = db.queryFinalized(
+                    "SELECT mid FROM messages_v2 WHERE uid = ? AND mid > 0 AND mid < ? ORDER BY mid DESC LIMIT 200",
+                    dialogId, before);
+            try {
+                while (cursor.next()) ids.add(cursor.intValue(0));
+            } finally {
+                cursor.dispose();
+            }
+            if (ids.isEmpty()) break;
+            HashMap<Long, ArrayList<Integer>> saved = captureRemoteDeletions(db, dialogId, ids, deletedAt);
+            ArrayList<Integer> savedIds = saved.get(dialogId);
+            if (savedIds != null && preview.size() < previewLimit) {
+                int n = Math.min(savedIds.size(), previewLimit - preview.size());
+                preview.addAll(savedIds.subList(0, n));
+            }
+            before = ids.get(ids.size() - 1);
+        }
+        return preview;
     }
 
     // The native SQLite wrapper returns -1 for SQLITE_BUSY rather than throwing.
@@ -151,10 +187,9 @@ public final class DeletedMessageArchive {
                 return false;
             }
             int mediaTtl = message.media == null ? 0 : message.media.ttl_seconds;
-            boolean incoming = cursor.intValue(1) == 0 && !message.out;
             boolean expirationKnown = message instanceof TLRPC.TL_message;
             if (MessageObject.isEphemeral(message) || MessageObject.isSecretMedia(message)
-                    || !DeletedMessagePolicy.mayRetain(true, incoming, false, message.from_scheduled,
+                    || !DeletedMessagePolicy.mayRetain(true, false, message.from_scheduled,
                     message.action != null, expirationKnown, message.ttl_period,
                     mediaTtl, message.expire_date != 0 || message.ttl != 0 || cursor.intValue(2) != 0)) {
                 return false;
@@ -177,12 +212,64 @@ public final class DeletedMessageArchive {
         }
     }
 
+    // Evidence that a deleted dialog had a confirmed zero TTL at capture time.
+    // The marker only applies while Telegram has no live dialog row.
+    static void ensureDeletedDialogsTable(SQLiteDatabase db) throws SQLiteException {
+        if (!db.tableExists("modegram_deleted_dialogs")) {
+            executeWrite(db, "CREATE TABLE IF NOT EXISTS modegram_deleted_dialogs (uid INTEGER PRIMARY KEY)");
+        }
+    }
+
+    public static void markDeletedDialog(SQLiteDatabase db, long did) throws SQLiteException {
+        if (did == 0 || DialogObject.isEncryptedDialog(did)) return;
+        boolean hasNormal = db.tableExists("modegram_deleted_messages");
+        boolean hasExpiring = db.tableExists("modegram_expiring_media");
+        if (!hasNormal && !hasExpiring && !db.tableExists("modegram_deleted_dialogs")) return;
+        ensureDeletedDialogsTable(db);
+        // Discard any stale marker from an earlier incarnation of the chat.
+        SQLitePreparedStatement old = db.executeFast("DELETE FROM modegram_deleted_dialogs WHERE uid = ?");
+        try {
+            old.bindLong(1, did);
+            stepDone(old);
+        } finally {
+            old.dispose();
+        }
+        if (!hasNormal && !hasExpiring) return;
+        String normal = hasNormal ? "EXISTS (SELECT 1 FROM modegram_deleted_messages AS a WHERE a.uid = d.did)" : "0";
+        String expiring = hasExpiring ? "EXISTS (SELECT 1 FROM modegram_expiring_media AS a WHERE a.uid = d.did)" : "0";
+        SQLitePreparedStatement state = db.executeFast("INSERT OR IGNORE INTO modegram_deleted_dialogs(uid) " +
+                "SELECT d.did FROM dialogs AS d WHERE d.did = ? AND d.ttl_period = 0 AND (" + normal + " OR " + expiring + ")");
+        try {
+            state.bindLong(1, did);
+            stepDone(state);
+        } finally {
+            state.dispose();
+        }
+    }
+
+    public static ArrayList<Long> listDeletedDialogs(SQLiteDatabase db) throws SQLiteException {
+        ArrayList<Long> result = new ArrayList<>();
+        if (!db.tableExists("modegram_deleted_messages") || !db.tableExists("modegram_deleted_dialogs")) return result;
+        SQLiteCursor cursor = db.queryFinalized("SELECT s.uid FROM modegram_deleted_dialogs AS s " +
+                "WHERE NOT EXISTS (SELECT 1 FROM dialogs AS d WHERE d.did = s.uid) " +
+                "AND EXISTS (SELECT 1 FROM modegram_deleted_messages AS a WHERE a.uid = s.uid) ORDER BY s.uid");
+        try {
+            while (cursor.next()) result.add(cursor.longValue(0));
+        } finally {
+            cursor.dispose();
+        }
+        return result;
+    }
+
     /** Return archived raw message data for a single dialog, ordered by ID. */
     public static ArrayList<Entry> list(SQLiteDatabase db, long dialogId) throws SQLiteException {
         ensureTable(db);
+        ensureDeletedDialogsTable(db);
         ArrayList<Entry> entries = new ArrayList<>();
         SQLiteCursor cursor = db.queryFinalized("SELECT a.mid, a.data, a.deleted_at FROM modegram_deleted_messages AS a " +
-                "WHERE a.uid = ? AND EXISTS (SELECT 1 FROM dialogs AS d WHERE d.did = a.uid AND d.ttl_period = 0) " +
+                "WHERE a.uid = ? AND (EXISTS (SELECT 1 FROM dialogs AS d WHERE d.did = a.uid AND d.ttl_period = 0) " +
+                "OR (NOT EXISTS (SELECT 1 FROM dialogs AS d WHERE d.did = a.uid) " +
+                "AND EXISTS (SELECT 1 FROM modegram_deleted_dialogs AS s WHERE s.uid = a.uid))) " +
                 "AND NOT EXISTS (SELECT 1 FROM messages_v2 AS live WHERE live.uid = a.uid AND live.mid = a.mid) ORDER BY a.mid", dialogId);
         try {
             while (cursor.next()) {
@@ -199,9 +286,12 @@ public final class DeletedMessageArchive {
         if (dialogId == 0 || messageId <= 0 || !db.tableExists("modegram_deleted_messages")) {
             return null;
         }
+        ensureDeletedDialogsTable(db);
         SQLiteCursor cursor = db.queryFinalized(
                 "SELECT a.data, a.deleted_at FROM modegram_deleted_messages AS a WHERE a.uid = ? AND a.mid = ? " +
-                "AND EXISTS (SELECT 1 FROM dialogs AS d WHERE d.did = a.uid AND d.ttl_period = 0) " +
+                "AND (EXISTS (SELECT 1 FROM dialogs AS d WHERE d.did = a.uid AND d.ttl_period = 0) " +
+                "OR (NOT EXISTS (SELECT 1 FROM dialogs AS d WHERE d.did = a.uid) " +
+                "AND EXISTS (SELECT 1 FROM modegram_deleted_dialogs AS s WHERE s.uid = a.uid))) " +
                 "AND NOT EXISTS (SELECT 1 FROM messages_v2 AS live WHERE live.uid = a.uid AND live.mid = a.mid)",
                 dialogId, messageId);
         try {
@@ -225,13 +315,16 @@ public final class DeletedMessageArchive {
         if (minId <= 0 || maxId < minId || limit <= 0 || !db.tableExists("modegram_deleted_messages")) {
             return entries;
         }
+        ensureDeletedDialogsTable(db);
         // On a forward page take the closest newer IDs first; taking the newest
         // IDs instead would silently skip entries between the anchor and the page.
         String order = forward ? "ASC" : "DESC";
         SQLiteCursor cursor = db.queryFinalized(
                 "SELECT a.mid, a.data, a.deleted_at FROM modegram_deleted_messages AS a " +
                 "WHERE a.uid = ? AND a.mid >= ? AND a.mid <= ? " +
-                "AND EXISTS (SELECT 1 FROM dialogs AS d WHERE d.did = a.uid AND d.ttl_period = 0) " +
+                "AND (EXISTS (SELECT 1 FROM dialogs AS d WHERE d.did = a.uid AND d.ttl_period = 0) " +
+                "OR (NOT EXISTS (SELECT 1 FROM dialogs AS d WHERE d.did = a.uid) " +
+                "AND EXISTS (SELECT 1 FROM modegram_deleted_dialogs AS s WHERE s.uid = a.uid))) " +
                 "AND NOT EXISTS (SELECT 1 FROM messages_v2 AS live WHERE live.uid = a.uid AND live.mid = a.mid) " +
                 "ORDER BY a.mid " + order + " LIMIT ?",
                 dialogId, minId, maxId, Math.min(limit, 101));
@@ -284,9 +377,18 @@ public final class DeletedMessageArchive {
 
     /** Permanently remove archived entries in a single dialog, if the table exists. */
     public static void clearDialog(SQLiteDatabase db, long dialogId) throws SQLiteException {
-        if (dialogId == 0 || !db.tableExists("modegram_deleted_messages")) {
-            return;
+        if (dialogId == 0) return;
+        ExpiringMediaArchive.clearDialog(db, dialogId);
+        if (db.tableExists("modegram_deleted_dialogs")) {
+            SQLitePreparedStatement marker = db.executeFast("DELETE FROM modegram_deleted_dialogs WHERE uid = ?");
+            try {
+                marker.bindLong(1, dialogId);
+                stepDone(marker);
+            } finally {
+                marker.dispose();
+            }
         }
+        if (!db.tableExists("modegram_deleted_messages")) return;
         SQLitePreparedStatement statement = db.executeFast("DELETE FROM modegram_deleted_messages WHERE uid = ?");
         try {
             statement.bindLong(1, dialogId);
@@ -298,6 +400,10 @@ public final class DeletedMessageArchive {
 
     /** Permanently remove the entire archive for this account, if one exists. */
     public static void clear(SQLiteDatabase db) throws SQLiteException {
+        ExpiringMediaArchive.clear(db);
+        if (db.tableExists("modegram_deleted_dialogs")) {
+            executeWrite(db, "DELETE FROM modegram_deleted_dialogs");
+        }
         if (db.tableExists("modegram_deleted_messages")) {
             executeWrite(db, "DELETE FROM modegram_deleted_messages");
         }

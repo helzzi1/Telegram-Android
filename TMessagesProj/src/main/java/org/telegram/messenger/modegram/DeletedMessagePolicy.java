@@ -15,11 +15,10 @@ public final class DeletedMessagePolicy {
      * every input from the stored message and deletion event, not infer missing values.
      * Unknown TTLs must be passed as a non-zero value to fail closed.
      */
-    public static boolean mayRetain(boolean remoteDeletion, boolean incoming,
-                                    boolean secretChat, boolean scheduled,
+    public static boolean mayRetain(boolean deletionEvent, boolean secretChat, boolean scheduled,
                                     boolean serviceMessage, boolean expirationKnown,
                                     int messageTtl, int mediaTtl, boolean hasExpirationDate) {
-        return remoteDeletion && incoming && !secretChat && !scheduled && !serviceMessage
+        return deletionEvent && !secretChat && !scheduled && !serviceMessage
                 && expirationKnown && messageTtl == 0 && mediaTtl == 0 && !hasExpirationDate;
     }
 }

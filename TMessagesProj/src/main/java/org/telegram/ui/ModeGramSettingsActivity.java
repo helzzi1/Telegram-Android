@@ -80,6 +80,22 @@ public class ModeGramSettingsActivity extends BaseFragment {
         description.setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(12), AndroidUtilities.dp(21), AndroidUtilities.dp(8));
         ThemeBind.textColor(description, Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
         content.addView(description, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView deletedChats = new TextView(context);
+        deletedChats.setTextSize(16);
+        deletedChats.setText(LocaleController.getString(R.string.ModeGramDeletedChats));
+        deletedChats.setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(16), AndroidUtilities.dp(21), AndroidUtilities.dp(16));
+        ThemeBind.backgroundColor(deletedChats, Theme.key_windowBackgroundWhite, getResourceProvider());
+        ThemeBind.textColor(deletedChats, Theme.key_windowBackgroundWhiteBlueText, getResourceProvider());
+        deletedChats.setOnClickListener(v -> presentFragment(new ModeGramDeletedChatsActivity()));
+        content.addView(deletedChats, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView expiringMedia = new TextView(context);
+        expiringMedia.setTextSize(16);
+        expiringMedia.setText(LocaleController.getString(R.string.ModeGramExpiringMedia));
+        expiringMedia.setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(16), AndroidUtilities.dp(21), AndroidUtilities.dp(16));
+        ThemeBind.backgroundColor(expiringMedia, Theme.key_windowBackgroundWhite, getResourceProvider());
+        ThemeBind.textColor(expiringMedia, Theme.key_windowBackgroundWhiteBlueText, getResourceProvider());
+        expiringMedia.setOnClickListener(v -> presentFragment(new ModeGramDeletedChatsActivity(true)));
+        content.addView(expiringMedia, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         hideReadCell = addPrivacyToggle(context, content, switchColors, R.string.ModeGramHideRead,
                 R.string.ModeGramHideReadInfo, ModeGramSettings.isHideReadEnabled(), false);
         ghostCell = addPrivacyToggle(context, content, switchColors, R.string.ModeGramGhost,

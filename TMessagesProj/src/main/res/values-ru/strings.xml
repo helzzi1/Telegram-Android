@@ -1,17 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ModeGramExpiringMedia">Данные самоуничтожающихся медиа</string>
+    <string name="ModeGramExpiringMediaInfo">Здесь сохраняются только данные полученных фото и видео из обычных чатов, не сам файл. Telegram может больше не разрешать его скачать. Секретные чаты не поддерживаются.</string>
+    <string name="ModeGramDeletedChats">Копии удалённых чатов</string>
+    <string name="ModeGramDeletedChatsInfo">Показаны только сообщения, сохранённые на этом устройстве. Файлы скачиваются по нажатию и могут быть уже недоступны.</string>
+    <string name="ModeGramDeletedChatsEmpty">Сохранённых удалённых чатов нет.</string>
+    <string name="ModeGramLoadOlder">Загрузить более старые</string>
+    <string name="ModeGramFromYou">Вы</string>
+    <string name="ModeGramFromOthers">Собеседник</string>
+    <string name="ModeGramOpenMedia">Открыть или скачать файл</string>
+    <string name="ModeGramMediaDownloading">Скачивание. Когда оно завершится, нажмите на файл ещё раз.</string>
+    <string name="ModeGramMediaReady">Файл скачан. Нажмите ещё раз, чтобы открыть.</string>
+    <string name="ModeGramMediaDownloadFailed">Не удалось скачать файл. Проверьте интернет: возможно, файл больше недоступен в Telegram.</string>
     <string name="ModeGramHideRead">Не отмечать сообщения прочитанными</string>
-    <string name="ModeGramHideReadInfo">Отключает автоматические отметки о прочтении обычных чатов на этом устройстве. Счётчики непрочитанного остаются. Секретные чаты и самоуничтожающиеся медиа исключены. Другие устройства и действия могут отправлять отметки.</string>
+    <string name="ModeGramHideReadInfo">Отключает автоматические отметки о прочтении обычных чатов на этом устройстве. После открытия чата счётчик исчезает только на этом устройстве; после синхронизации с Telegram он может появиться снова. Секретные чаты и самоуничтожающиеся медиа исключены. Другие устройства и действия могут отправлять отметки.</string>
     <string name="ModeGramGhost">Режим призрака</string>
     <string name="ModeGramGhostInfo">Не отправлять с этого устройства обычные сигналы «в сети» и «печатает». Telegram или другие сеансы всё равно могут показать вас в сети, особенно при отправке сообщений и других действиях. Настройка действует для всех аккаунтов на устройстве.</string>
     <string name="ModeGramSettings">Настройки ModeGram</string>
     <string name="ModeGramSettingsSummary">Сохранение удалённых сообщений</string>
     <string name="ModeGramAntiDeletion">Сохранять удалённые сообщения</string>
-    <string name="ModeGramAntiDeletionInfo">Сохранять подходящие входящие сообщения, которые устройство уже получило, если собеседник их удалит. При выключении новые копии не сохраняются, а ранее сохранённые остаются. Настройка действует для всех аккаунтов на этом устройстве.</string>
+    <string name="ModeGramAntiDeletionInfo">Сохранять подходящие сообщения, которые устройство уже получило, при их удалении. При выключении новые копии не сохраняются, а ранее сохранённые остаются. Настройка действует для всех аккаунтов на этом устройстве.</string>
     <string name="ModeGramRemoveLocalCopy">Удалить сохранённую копию</string>
     <string name="ModeGramRemoveLocalCopyConfirm">Навсегда удалить сохранённую копию с этого устройства? Восстановить её из Telegram не получится.</string>
-    <string name="ModeGramClearDeletedArchive">Очистить сохранённые удалённые сообщения</string>
-    <string name="ModeGramClearDeletedArchiveConfirm">Навсегда удалить сохранённые на устройстве удалённые сообщения этого аккаунта? Сообщения, удалённые из Telegram, восстановить не получится.</string>
+    <string name="ModeGramClearDeletedArchive">Очистить сохранённые копии сообщений</string>
+    <string name="ModeGramClearDeletedArchiveConfirm">Навсегда удалить сохранённые удалённые сообщения и данные самоуничтожающихся медиа этого аккаунта? Восстановить удалённое из Telegram может быть невозможно.</string>
     <string name="ModeGramDeletedArchiveCleared">Сохранённые удалённые сообщения очищены</string>
     <string name="AppName">Telegram</string>
     <string name="AppNameBeta">Telegram Beta</string>

@@ -38,6 +38,8 @@ import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.messenger.modegram.DeletedMessageArchive;
 import org.telegram.messenger.modegram.DeletedHistoryWindow;
+import org.telegram.messenger.modegram.ExpiringMediaArchive;
+import org.telegram.messenger.modegram.ModeGramSettings;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
 import org.telegram.tgnet.NativeByteBuffer;
@@ -3012,7 +3014,7 @@ public class MessagesStorage extends BaseController {
             return;
         }
         try {
-            if (!database.tableExists("modegram_deleted_messages")) {
+            if (!database.tableExists("modegram_deleted_messages") && !database.tableExists("modegram_expiring_media")) {
                 return;
             }
             DeletedMessageArchive.clearDialog(database, did);
@@ -3039,9 +3041,90 @@ public class MessagesStorage extends BaseController {
         }
     }
 
+    // An optimistic disable must not be confused with an old placeholder whose
+    // TTL has never been fetched. Only a real TTL update may clear this marker.
+    private void ensureModeGramPendingTtlTable() throws SQLiteException {
+        database.executeFast("CREATE TABLE IF NOT EXISTS modegram_pending_ttl (did INTEGER PRIMARY KEY)").stepThis().dispose();
+    }
+
+    private boolean modeGramTtlChangePending(long did) throws SQLiteException {
+        if (!database.tableExists("modegram_pending_ttl")) return false;
+        SQLiteCursor cursor = database.queryFinalized("SELECT 1 FROM modegram_pending_ttl WHERE did = ?", did);
+        try {
+            return cursor.next();
+        } finally {
+            cursor.dispose();
+        }
+    }
+
+    /** Check only dialogs already loaded by Telegram; never infer zero from NULL. */
+    public void findModeGramUnknownTtls(ArrayList<Long> ids, Utilities.Callback<ArrayList<Long>> callback) {
+        storageQueue.postRunnable(() -> {
+            ArrayList<Long> unknown = new ArrayList<>();
+            try {
+                for (long did : ids) {
+                    if (did == 0 || DialogObject.isEncryptedDialog(did) || modeGramTtlChangePending(did)) continue;
+                    SQLiteCursor cursor = database.queryFinalized("SELECT ttl_period FROM dialogs WHERE did = ?", did);
+                    try {
+                        if (cursor.next() && cursor.isNull(0)) unknown.add(did);
+                    } finally {
+                        cursor.dispose();
+                    }
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+                unknown.clear();
+            }
+            AndroidUtilities.runOnUIThread(() -> callback.run(unknown));
+        });
+    }
+
+    /** Use only a fresh getPeerDialogs response, and only for still-unknown TTLs. */
+    public void confirmModeGramUnknownTtls(ArrayList<TLRPC.Dialog> dialogs) {
+        storageQueue.postRunnable(() -> {
+            for (TLRPC.Dialog dialog : dialogs) {
+                long did = DialogObject.getPeerDialogId(dialog.peer);
+                if (did == 0 || DialogObject.isEncryptedDialog(did)) continue;
+                try {
+                    if (modeGramTtlChangePending(did)) continue;
+                    SQLiteCursor cursor = database.queryFinalized("SELECT ttl_period FROM dialogs WHERE did = ?", did);
+                    boolean unknown;
+                    try {
+                        unknown = cursor.next() && cursor.isNull(0);
+                    } finally {
+                        cursor.dispose();
+                    }
+                    if (!unknown) continue;
+                    // A failed earlier TTL purge must not resurrect old entries.
+                    DeletedMessageArchive.clearDialog(database, did);
+                    SQLitePreparedStatement state = database.executeFast("UPDATE dialogs SET ttl_period = ? WHERE did = ? AND ttl_period IS NULL");
+                    try {
+                        state.bindInteger(1, dialog.ttl_period);
+                        state.bindLong(2, did);
+                        state.step();
+                    } finally {
+                        state.dispose();
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+        });
+    }
+
     public void setDialogTtl(long did, int ttl, boolean confirmedByServer) {
         storageQueue.postRunnable(() -> {
             try {
+                if (DeletedMessageArchive.CAPTURE_ENABLED && !confirmedByServer && ttl == 0) {
+                    ensureModeGramPendingTtlTable();
+                    SQLitePreparedStatement pending = database.executeFast("INSERT OR IGNORE INTO modegram_pending_ttl(did) VALUES(?)");
+                    try {
+                        pending.bindLong(1, did);
+                        if (pending.step() != 1) throw new SQLiteException("ModeGram TTL marker write did not complete");
+                    } finally {
+                        pending.dispose();
+                    }
+                }
                 clearModeGramArchiveForExpiringDialog(did, ttl);
                 if (DeletedMessageArchive.CAPTURE_ENABLED && confirmedByServer && ttl == 0
                         && keepModeGramDialogTtlUnconfirmed(did, ttl)) {
@@ -3059,6 +3142,9 @@ public class MessagesStorage extends BaseController {
                     database.executeFast(String.format(Locale.US, "UPDATE dialogs SET ttl_period = NULL WHERE did = %d", did)).stepThis().dispose();
                 } else {
                     database.executeFast(String.format(Locale.US, "UPDATE dialogs SET ttl_period = %d WHERE did = %d", ttl, did)).stepThis().dispose();
+                }
+                if (confirmedByServer && database.tableExists("modegram_pending_ttl")) {
+                    database.executeFast(String.format(Locale.US, "DELETE FROM modegram_pending_ttl WHERE did = %d", did)).stepThis().dispose();
                 }
             } catch (SQLiteException e) {
                 checkSQLException(e);
@@ -5282,6 +5368,70 @@ public class MessagesStorage extends BaseController {
         });
     }
 
+    public static final class ModeGramDeletedDialog {
+        public final long id;
+        public final String title;
+
+        private ModeGramDeletedDialog(long id, String title) {
+            this.id = id;
+            this.title = title;
+        }
+    }
+
+    /** List locally retained chats whose normal Telegram dialog was removed. */
+    public void loadModeGramDeletedDialogs(boolean expiringMedia, Utilities.Callback<ArrayList<ModeGramDeletedDialog>> callback) {
+        storageQueue.postRunnable(() -> {
+            ArrayList<ModeGramDeletedDialog> result = new ArrayList<>();
+            try {
+                ArrayList<Long> ids = expiringMedia ? ExpiringMediaArchive.listDialogs(database) : DeletedMessageArchive.listDeletedDialogs(database);
+                for (Long did : ids) {
+                    String title = "";
+                    if (did > 0) {
+                        TLRPC.User user = getUser(did);
+                        if (user != null) title = ContactsController.formatName(user);
+                    } else {
+                        TLRPC.Chat chat = getChat(-did);
+                        if (chat != null && chat.title != null) title = chat.title;
+                    }
+                    if (TextUtils.isEmpty(title)) title = Long.toString(did);
+                    result.add(new ModeGramDeletedDialog(did, title));
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            AndroidUtilities.runOnUIThread(() -> callback.run(result));
+        });
+    }
+
+    /** Load a bounded older page of local copies, without a server request. */
+    public void loadModeGramDeletedHistory(long did, int maxId, boolean expiringMedia, Utilities.Callback<ArrayList<TLRPC.Message>> callback) {
+        storageQueue.postRunnable(() -> {
+            ArrayList<TLRPC.Message> result = new ArrayList<>();
+            try {
+                ArrayList<DeletedMessageArchive.Entry> entries = expiringMedia
+                        ? ExpiringMediaArchive.listWindow(database, did, maxId, 51)
+                        : DeletedMessageArchive.listWindow(database, did, 1, maxId, 51, false);
+                for (DeletedMessageArchive.Entry entry : entries) {
+                    try {
+                        TLRPC.Message message = DeletedMessageArchive.decode(entry, did, getUserConfig().getClientUserId());
+                        if (message != null) {
+                            message.modeGramRetainedAfterDeletion = true;
+                            message.unread = false;
+                            message.media_unread = false;
+                            message.mentioned = false;
+                            result.add(message);
+                        }
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            AndroidUtilities.runOnUIThread(() -> callback.run(result));
+        });
+    }
+
     /** Remove one archived copy without issuing a Telegram delete request. */
     public void removeModeGramArchivedMessage(long dialogId, int messageId, Utilities.Callback<Boolean> callback) {
         storageQueue.postRunnable(() -> {
@@ -5347,16 +5497,29 @@ public class MessagesStorage extends BaseController {
 
     public void deleteDialog(long did, int messagesOnly) {
         storageQueue.postRunnable(() -> {
-            // Clearing chat history or deleting a chat also removes its local
-            // retained copies. Cache-only cleanup (2) must not delete them.
+            // A real user-facing deletion is different from Telegram's cache
+            // maintenance (2). Capture only rows that are already on device,
+            // before the normal history deletion touches them.
+            final boolean modeGramKeepHistory = (messagesOnly == 0 || messagesOnly == 1)
+                    && DeletedMessageArchive.CAPTURE_ENABLED && ModeGramSettings.isAntiDeletionEnabled()
+                    && did != 0 && !DialogObject.isEncryptedDialog(did);
+            final ArrayList<Integer> modeGramPreview = new ArrayList<>();
             if (messagesOnly == 0 || messagesOnly == 1) {
                 try {
-                    DeletedMessageArchive.clearDialog(database, did);
-                    if (DeletedMessageArchive.CAPTURE_ENABLED && did != 0) {
-                        AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(
-                                NotificationCenter.modeGramDeletedArchiveCleared, did));
+                    if (modeGramKeepHistory) {
+                        if (messagesOnly == 0) DeletedMessageArchive.markDeletedDialog(database, did);
+                        modeGramPreview.addAll(DeletedMessageArchive.captureCachedHistory(database, did,
+                                Integer.MAX_VALUE, System.currentTimeMillis() / 1000L, 100));
+                        if (messagesOnly == 0) DeletedMessageArchive.markDeletedDialog(database, did);
+                    } else {
+                        DeletedMessageArchive.clearDialog(database, did);
+                        if (DeletedMessageArchive.CAPTURE_ENABLED && did != 0) {
+                            AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(
+                                    NotificationCenter.modeGramDeletedArchiveCleared, did));
+                        }
                     }
                 } catch (Exception e) {
+                    // Archival errors must never prevent Telegram's deletion.
                     FileLog.e(e);
                 }
             }
@@ -5485,6 +5648,10 @@ public class MessagesStorage extends BaseController {
                 AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.needReloadRecentDialogsSearch));
                 resetAllUnreadCounters(false);
                 updateWidgets(did);
+                if (messagesOnly == 1 && !modeGramPreview.isEmpty()) {
+                    AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(
+                            NotificationCenter.modeGramMessagesArchived, did, modeGramPreview));
+                }
             } catch (Exception e) {
                 checkSQLException(e);
             } finally {
@@ -5701,6 +5868,9 @@ public class MessagesStorage extends BaseController {
 
     public void emptyMessagesMedia(long dialogId, ArrayList<Integer> mids) {
         storageQueue.postRunnable(() -> {
+            // Save only metadata before Telegram replaces expiring media with a
+            // placeholder; this does not download or retain the media file.
+            ExpiringMediaArchive.capture(database, dialogId, mids, System.currentTimeMillis() / 1000L);
             SQLiteCursor cursor = null;
             SQLitePreparedStatement state = null;
             SQLitePreparedStatement state_saved = null;
@@ -15759,6 +15929,16 @@ public class MessagesStorage extends BaseController {
     }
 
     private ArrayList<Long> markMessagesAsDeletedInternal(long dialogId, ArrayList<Integer> messages, boolean deleteFiles, int mode, int threadMessageId) {
+        return markMessagesAsDeletedInternal(dialogId, messages, deleteFiles, mode, threadMessageId, null);
+    }
+
+    private static boolean modeGramSavedMedia(HashMap<Long, ArrayList<Integer>> captured, long did, int mid) {
+        if (captured == null) return false;
+        ArrayList<Integer> ids = captured.get(did);
+        return ids != null && ids.contains(mid);
+    }
+
+    private ArrayList<Long> markMessagesAsDeletedInternal(long dialogId, ArrayList<Integer> messages, boolean deleteFiles, int mode, int threadMessageId, HashMap<Long, ArrayList<Integer>> modeGramCaptured) {
         SQLiteCursor cursor = null;
         SQLitePreparedStatement state = null;
         try {
@@ -15886,7 +16066,7 @@ public class MessagesStorage extends BaseController {
                                 deletedMessages.add(message);
                             }
                             data.reuse();
-                            if (DialogObject.isEncryptedDialog(did) || deleteFiles) {
+                            if ((DialogObject.isEncryptedDialog(did) || deleteFiles) && !modeGramSavedMedia(modeGramCaptured, did, mid)) {
                                 addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, false);
                             }
 
@@ -15928,7 +16108,9 @@ public class MessagesStorage extends BaseController {
                             TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
                             message.readAttachPath(data, getUserConfig().clientUserId);
                             data.reuse();
-                            addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, false);
+                            if (!modeGramSavedMedia(modeGramCaptured, did, mid)) {
+                                addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, false);
+                            }
                             if (message.action instanceof TLRPC.TL_messageActionTopicCreate) {
                                 if (topicsToDelete == null) {
                                     topicsToDelete = new ArrayList<>();
@@ -16559,13 +16741,17 @@ public class MessagesStorage extends BaseController {
     }
 
     public ArrayList<Long> markMessagesAsDeleted(long dialogId, ArrayList<Integer> messages, boolean useQueue, boolean deleteFiles, int mode, int topicId) {
+        return markMessagesAsDeleted(dialogId, messages, useQueue, deleteFiles, mode, topicId, null);
+    }
+
+    public ArrayList<Long> markMessagesAsDeleted(long dialogId, ArrayList<Integer> messages, boolean useQueue, boolean deleteFiles, int mode, int topicId, HashMap<Long, ArrayList<Integer>> modeGramCaptured) {
         if (messages.isEmpty()) {
             return null;
         }
         if (useQueue) {
-            storageQueue.postRunnable(() -> markMessagesAsDeletedInternal(dialogId, messages, deleteFiles, mode, topicId));
+            storageQueue.postRunnable(() -> markMessagesAsDeletedInternal(dialogId, messages, deleteFiles, mode, topicId, modeGramCaptured));
         } else {
-            return markMessagesAsDeletedInternal(dialogId, messages, deleteFiles, mode, topicId);
+            return markMessagesAsDeletedInternal(dialogId, messages, deleteFiles, mode, topicId, modeGramCaptured);
         }
         return null;
     }

@@ -7,13 +7,12 @@ import static org.junit.Assert.assertTrue;
 
 public class DeletedMessagePolicyTest {
     @Test
-    public void retainsOnlyOrdinaryIncomingRemoteDeletes() {
-        assertTrue(DeletedMessagePolicy.mayRetain(true, true, false, false, false, true, 0, 0, false));
-        assertFalse(DeletedMessagePolicy.mayRetain(false, true, false, false, false, true, 0, 0, false));
-        assertFalse(DeletedMessagePolicy.mayRetain(true, false, false, false, false, true, 0, 0, false));
-        assertFalse(DeletedMessagePolicy.mayRetain(true, true, true, false, false, true, 0, 0, false));
-        assertFalse(DeletedMessagePolicy.mayRetain(true, true, false, true, false, true, 0, 0, false));
-        assertFalse(DeletedMessagePolicy.mayRetain(true, true, false, false, true, true, 0, 0, false));
+    public void retainsOrdinaryDeletedMessages() {
+        assertTrue(DeletedMessagePolicy.mayRetain(true, false, false, false, true, 0, 0, false));
+        assertFalse(DeletedMessagePolicy.mayRetain(false, false, false, false, true, 0, 0, false));
+        assertFalse(DeletedMessagePolicy.mayRetain(true, true, false, false, true, 0, 0, false));
+        assertFalse(DeletedMessagePolicy.mayRetain(true, false, true, false, true, 0, 0, false));
+        assertFalse(DeletedMessagePolicy.mayRetain(true, false, false, true, true, 0, 0, false));
     }
 
     @Test
@@ -30,10 +29,10 @@ public class DeletedMessagePolicyTest {
 
     @Test
     public void excludesExpiringOrUnknownMessages() {
-        assertFalse(DeletedMessagePolicy.mayRetain(true, true, false, false, false, false, 0, 0, false));
-        assertFalse(DeletedMessagePolicy.mayRetain(true, true, false, false, false, true, 1, 0, false));
-        assertFalse(DeletedMessagePolicy.mayRetain(true, true, false, false, false, true, 0, 1, false));
-        assertFalse(DeletedMessagePolicy.mayRetain(true, true, false, false, false, true, 0, 0, true));
-        assertFalse(DeletedMessagePolicy.mayRetain(true, true, false, false, false, true, -1, 0, false));
+        assertFalse(DeletedMessagePolicy.mayRetain(true, false, false, false, false, 0, 0, false));
+        assertFalse(DeletedMessagePolicy.mayRetain(true, false, false, false, true, 1, 0, false));
+        assertFalse(DeletedMessagePolicy.mayRetain(true, false, false, false, true, 0, 1, false));
+        assertFalse(DeletedMessagePolicy.mayRetain(true, false, false, false, true, 0, 0, true));
+        assertFalse(DeletedMessagePolicy.mayRetain(true, false, false, false, true, -1, 0, false));
     }
 }

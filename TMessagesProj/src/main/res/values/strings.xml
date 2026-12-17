@@ -1,17 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ModeGramExpiringMedia">Expiring media details</string>
+    <string name="ModeGramExpiringMediaInfo">Only details of received cloud photos and videos are saved here, not the file. Telegram may no longer allow the file to be downloaded. Secret chats are not supported.</string>
+    <string name="ModeGramDeletedChats">Deleted chat copies</string>
+    <string name="ModeGramDeletedChatsInfo">Only locally retained messages are shown. Files are downloaded only when tapped and may no longer be available.</string>
+    <string name="ModeGramDeletedChatsEmpty">No saved deleted chats.</string>
+    <string name="ModeGramLoadOlder">Load older messages</string>
+    <string name="ModeGramFromYou">You</string>
+    <string name="ModeGramFromOthers">Other participant</string>
+    <string name="ModeGramOpenMedia">Open or download file</string>
+    <string name="ModeGramMediaDownloading">Downloading. Tap the file again when it is ready.</string>
+    <string name="ModeGramMediaReady">File downloaded. Tap it again to open.</string>
+    <string name="ModeGramMediaDownloadFailed">Could not download this file. Check your connection; the file may no longer be available on Telegram.</string>
     <string name="ModeGramHideRead">Do not mark messages as read</string>
-    <string name="ModeGramHideReadInfo">Prevents automatic read receipts for ordinary chats on this device. Unread counters remain. Secret chats and self-destructing media are excluded. Other devices and actions may still send receipts.</string>
+    <string name="ModeGramHideReadInfo">Prevents automatic read receipts for ordinary chats on this device. Unread counters are cleared locally after opening a chat; they may return after syncing with Telegram. Secret chats and self-destructing media are excluded. Other devices and actions may still send receipts.</string>
     <string name="ModeGramGhost">Ghost mode</string>
     <string name="ModeGramGhostInfo">Avoid sending online status and ordinary typing indicators from this device. Telegram or other sessions may still show you online, especially when you send messages or interact. Applies to all accounts on this device.</string>
     <string name="ModeGramSettings">ModeGram Settings</string>
     <string name="ModeGramSettingsSummary">Deleted message retention</string>
     <string name="ModeGramAntiDeletion">Keep deleted messages</string>
-    <string name="ModeGramAntiDeletionInfo">Keep eligible incoming messages that this device has already received when someone deletes them. Turning this off stops new copies but does not remove existing ones. Applies to all accounts on this device.</string>
+    <string name="ModeGramAntiDeletionInfo">Keep eligible messages that this device has already received when they are deleted. Turning this off stops new copies but does not remove existing ones. Applies to all accounts on this device.</string>
     <string name="ModeGramRemoveLocalCopy">Remove saved copy</string>
     <string name="ModeGramRemoveLocalCopyConfirm">Permanently remove this saved copy from this device? It cannot be restored from Telegram.</string>
-    <string name="ModeGramClearDeletedArchive">Clear saved deleted messages</string>
-    <string name="ModeGramClearDeletedArchiveConfirm">Permanently delete locally saved deleted messages for this account? Messages already deleted from Telegram cannot be restored.</string>
+    <string name="ModeGramClearDeletedArchive">Clear saved message copies</string>
+    <string name="ModeGramClearDeletedArchiveConfirm">Permanently remove saved deleted messages and expiring media details for this account? Items already deleted from Telegram may not be recoverable.</string>
     <string name="ModeGramDeletedArchiveCleared">Saved deleted messages cleared</string>
     <string name="AppName">Telegram</string>
     <string name="AppNameBeta">Telegram Beta</string>

@@ -5338,6 +5338,36 @@ public class MessagesController extends BaseController implements NotificationCe
         loadedFullChats.clear();
     }
 
+    // Resolve provisional dialog TTLs in the background, rather than requiring
+    // the user to open each chat before a cached deletion can be retained.
+    private void refreshModeGramUnknownTtls(ArrayList<TLRPC.Dialog> loadedDialogs) {
+        if (!DeletedMessageArchive.CAPTURE_ENABLED || !ModeGramSettings.isAntiDeletionEnabled()) return;
+        ArrayList<Long> ids = new ArrayList<>();
+        for (TLRPC.Dialog dialog : loadedDialogs) {
+            if (dialog.id != 0 && !DialogObject.isEncryptedDialog(dialog.id)) ids.add(dialog.id);
+        }
+        getMessagesStorage().findModeGramUnknownTtls(ids, unknown -> {
+            for (int start = 0; start < unknown.size(); start += 100) {
+                TLRPC.TL_messages_getPeerDialogs req = new TLRPC.TL_messages_getPeerDialogs();
+                for (int i = start; i < Math.min(start + 100, unknown.size()); i++) {
+                    TLRPC.InputPeer peer = getInputPeer(unknown.get(i));
+                    if (peer == null || peer instanceof TLRPC.TL_inputPeerEmpty ||
+                            (peer instanceof TLRPC.TL_inputPeerUser || peer instanceof TLRPC.TL_inputPeerChannel) && peer.access_hash == 0) continue;
+                    TLRPC.TL_inputDialogPeer item = new TLRPC.TL_inputDialogPeer();
+                    item.peer = peer;
+                    req.peers.add(item);
+                }
+                if (!req.peers.isEmpty()) {
+                    getConnectionsManager().sendRequest(req, (response, error) -> {
+                        if (response instanceof TLRPC.TL_messages_peerDialogs) {
+                            getMessagesStorage().confirmModeGramUnknownTtls(((TLRPC.TL_messages_peerDialogs) response).dialogs);
+                        }
+                    });
+                }
+            }
+        });
+    }
+
     private final LongSparseArray<Long> peerDialogsRequested = new LongSparseArray<Long>();
     private final long peerDialogRequestTimeout = 1000 * 60 * 4;
 
@@ -7446,7 +7476,11 @@ public class MessagesController extends BaseController implements NotificationCe
         ArrayList<Integer> toSend = null;
         long channelId;
         if (taskId == 0) {
-            if (!cacheOnly && !movedToScheduled && mode == ChatActivity.MODE_DEFAULT && topicId == 0) {
+            final boolean modeGramKeepLocalDeletion = !cacheOnly && !movedToScheduled
+                    && mode == ChatActivity.MODE_DEFAULT && topicId == 0 && dialogId != 0
+                    && !DialogObject.isEncryptedDialog(dialogId)
+                    && DeletedMessageArchive.CAPTURE_ENABLED && ModeGramSettings.isAntiDeletionEnabled();
+            if (!modeGramKeepLocalDeletion && !cacheOnly && !movedToScheduled && mode == ChatActivity.MODE_DEFAULT && topicId == 0) {
                 getMessagesStorage().removeModeGramArchivedMessages(dialogId, messages);
             }
             if (dialogId != 0 && DialogObject.isChatDialog(dialogId)) {
@@ -7485,10 +7519,26 @@ public class MessagesController extends BaseController implements NotificationCe
                 } else {
                     markDialogMessageAsDeleted(dialogId, messages);
                 }
-                getMessagesStorage().markMessagesAsDeleted(dialogId, messages, true, forAll, 0, topicId);
-                getMessagesStorage().updateDialogsWithDeletedMessages(dialogId, channelId, messages, null);
+                if (modeGramKeepLocalDeletion) {
+                    // Capture before Telegram removes the cached source row. The
+                    // ordinary server deletion still proceeds independently.
+                    final ArrayList<Integer> ids = new ArrayList<>(messages);
+                    final long localChannelId = channelId;
+                    getMessagesStorage().getStorageQueue().postRunnable(() -> {
+                        HashMap<Long, ArrayList<Integer>> captured = captureModeGramDeletedMessages(dialogId, ids);
+                        ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(dialogId, ids, false, forAll, 0, topicId, captured);
+                        getMessagesStorage().updateDialogsWithDeletedMessages(dialogId, localChannelId, ids, dialogIds);
+                        notifyModeGramRemoteDeletion(localChannelId, ids, captured);
+                        notifyModeGramMessagesArchived(captured);
+                    });
+                } else {
+                    getMessagesStorage().markMessagesAsDeleted(dialogId, messages, true, forAll, 0, topicId);
+                    getMessagesStorage().updateDialogsWithDeletedMessages(dialogId, channelId, messages, null);
+                }
             }
-            getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, messages, channelId, scheduled, false, movedToScheduled, movedToScheduledMessageId);
+            if (!modeGramKeepLocalDeletion) {
+                getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, messages, channelId, scheduled, false, movedToScheduled, movedToScheduledMessageId);
+            }
         } else {
             if (taskRequest instanceof TLRPC.TL_channels_deleteMessages) {
                 channelId = ((TLRPC.TL_channels_deleteMessages) taskRequest).channel.channel_id;
@@ -11756,6 +11806,9 @@ public class MessagesController extends BaseController implements NotificationCe
                         message.unread = value < message.id;
                     }
                 }
+                if (!fromCache && DeletedMessageArchive.CAPTURE_ENABLED) {
+                    getMessagesStorage().confirmModeGramUnknownTtls(dialogsRes.dialogs);
+                }
                 getMessagesStorage().putDialogs(dialogsRes, loadType == DIALOGS_LOAD_TYPE_UNKNOWN ? 3 : 0);
             }
             if (loadType == DIALOGS_LOAD_TYPE_CHANNEL) {
@@ -11987,6 +12040,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 migrateDialogs(getUserConfig().migrateOffsetId, getUserConfig().migrateOffsetDate, getUserConfig().migrateOffsetUserId, getUserConfig().migrateOffsetChatId, getUserConfig().migrateOffsetChannelId, getUserConfig().migrateOffsetAccess);
                 if (!dialogsToReload.isEmpty()) {
                     reloadDialogsReadValue(dialogsToReload, 0);
+                }
+                if (isCacheLoad && dialogsRes.dialogs != null && !dialogsRes.dialogs.isEmpty()) {
+                    refreshModeGramUnknownTtls(dialogsRes.dialogs);
                 }
                 loadUnreadDialogs();
                 if (dialogsRes.dialogs != null) {
@@ -12886,7 +12942,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {
-        if (ModeGramSettings.isHideReadEnabled() && !DialogObject.isEncryptedDialog(dialogId)) return;
+        // Keep Telegram's local unread counters and notifications in sync, but
+        // never queue a server receipt for a chat opened in this mode.
+        final boolean modeGramLocalRead = ModeGramSettings.isHideReadEnabled() && !DialogObject.isEncryptedDialog(dialogId);
         boolean createReadTask;
 
         if (threadId != 0) {
@@ -13003,7 +13061,7 @@ public class MessagesController extends BaseController implements NotificationCe
             monoForumPeerId = 0;
         }
 
-        if (createReadTask) {
+        if (createReadTask && !modeGramLocalRead) {
             Utilities.stageQueue.postRunnable(() -> {
                 ReadTask currentReadTask;
                 if (threadId != 0) {
@@ -15904,7 +15962,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             });
             getMessagesStorage().deletePushMessages(dialogId, ids);
-            ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(dialogId, ids, false, true, 0, 0);
+            ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(dialogId, ids, false, true, 0, 0, captured);
             getMessagesStorage().updateDialogsWithDeletedMessages(dialogId, channelId, ids, dialogIds);
             if (DeletedMessageArchive.CAPTURE_ENABLED) {
                 notifyModeGramRemoteDeletion(channelId, ids, captured);
@@ -19611,7 +19669,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 ArrayList<Integer> arrayList = deletedMessages.valueAt(a);
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
                     HashMap<Long, ArrayList<Integer>> captured = captureModeGramDeletedMessages(key, arrayList);
-                    ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(key, arrayList, false, true, 0, 0);
+                    ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(key, arrayList, false, true, 0, 0, captured);
                     getMessagesStorage().updateDialogsWithDeletedMessages(key, -key, arrayList, dialogIds);
                     if (DeletedMessageArchive.CAPTURE_ENABLED) {
                         notifyModeGramRemoteDeletion(-key, arrayList, captured);

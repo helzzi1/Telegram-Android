@@ -1,17 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ModeGramExpiringMedia">Дані самознищуваних медіа</string>
+    <string name="ModeGramExpiringMediaInfo">Тут зберігаються лише дані отриманих фото та відео зі звичайних чатів, а не сам файл. Telegram може більше не дозволяти його завантажити. Секретні чати не підтримуються.</string>
+    <string name="ModeGramDeletedChats">Копії видалених чатів</string>
+    <string name="ModeGramDeletedChatsInfo">Показано лише повідомлення, збережені на цьому пристрої. Файли завантажуються після натискання і можуть бути вже недоступні.</string>
+    <string name="ModeGramDeletedChatsEmpty">Збережених видалених чатів немає.</string>
+    <string name="ModeGramLoadOlder">Завантажити старіші</string>
+    <string name="ModeGramFromYou">Ви</string>
+    <string name="ModeGramFromOthers">Співрозмовник</string>
+    <string name="ModeGramOpenMedia">Відкрити або завантажити файл</string>
+    <string name="ModeGramMediaDownloading">Завантаження. Коли воно завершиться, натисніть на файл ще раз.</string>
+    <string name="ModeGramMediaReady">Файл завантажено. Натисніть ще раз, щоб відкрити.</string>
+    <string name="ModeGramMediaDownloadFailed">Не вдалося завантажити файл. Перевірте інтернет: можливо, файл більше недоступний у Telegram.</string>
     <string name="ModeGramHideRead">Не позначати повідомлення прочитаними</string>
-    <string name="ModeGramHideReadInfo">Вимикає автоматичні позначки про прочитання звичайних чатів на цьому пристрої. Лічильники непрочитаного залишаються. Секретні чати та самознищувані медіа виключені. Інші пристрої та дії можуть надсилати позначки.</string>
+    <string name="ModeGramHideReadInfo">Вимикає автоматичні позначки про прочитання звичайних чатів на цьому пристрої. Після відкриття чату лічильник зникає лише на цьому пристрої; після синхронізації з Telegram він може з’явитися знову. Секретні чати та самознищувані медіа виключені. Інші пристрої та дії можуть надсилати позначки.</string>
     <string name="ModeGramGhost">Режим привида</string>
     <string name="ModeGramGhostInfo">Не надсилати з цього пристрою звичайні сигнали «в мережі» та «друкує». Telegram або інші сеанси все одно можуть показати вас у мережі, особливо під час надсилання повідомлень та інших дій. Налаштування діє для всіх облікових записів на пристрої.</string>
     <string name="ModeGramSettings">Налаштування ModeGram</string>
     <string name="ModeGramSettingsSummary">Збереження видалених повідомлень</string>
     <string name="ModeGramAntiDeletion">Зберігати видалені повідомлення</string>
-    <string name="ModeGramAntiDeletionInfo">Зберігати відповідні вхідні повідомлення, які пристрій уже отримав, якщо співрозмовник їх видалить. Після вимкнення нові копії не зберігаються, а раніше збережені залишаються. Налаштування діє для всіх облікових записів на цьому пристрої.</string>
+    <string name="ModeGramAntiDeletionInfo">Зберігати відповідні повідомлення, які пристрій уже отримав, під час їх видалення. Після вимкнення нові копії не зберігаються, а раніше збережені залишаються. Налаштування діє для всіх облікових записів на цьому пристрої.</string>
     <string name="ModeGramRemoveLocalCopy">Видалити збережену копію</string>
     <string name="ModeGramRemoveLocalCopyConfirm">Назавжди видалити збережену копію з цього пристрою? Відновити її з Telegram не вдасться.</string>
-    <string name="ModeGramClearDeletedArchive">Очистити збережені видалені повідомлення</string>
-    <string name="ModeGramClearDeletedArchiveConfirm">Назавжди видалити збережені на пристрої видалені повідомлення цього облікового запису? Повідомлення, видалені з Telegram, відновити не вдасться.</string>
+    <string name="ModeGramClearDeletedArchive">Очистити збережені копії повідомлень</string>
+    <string name="ModeGramClearDeletedArchiveConfirm">Назавжди видалити збережені видалені повідомлення та дані самознищуваних медіа цього облікового запису? Відновити видалене з Telegram може бути неможливо.</string>
     <string name="ModeGramDeletedArchiveCleared">Збережені видалені повідомлення очищено</string>
     <string name="AppName">Telegram</string>
     <string name="AppNameBeta">Telegram Beta</string>

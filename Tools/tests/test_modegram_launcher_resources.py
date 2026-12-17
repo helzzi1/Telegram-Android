@@ -25,6 +25,20 @@ class ModeGramLauncherTest(unittest.TestCase):
         self.assertEqual(adaptive.find('background').get(ANDROID + 'drawable'), '@drawable/modegram_launcher_background')
         ET.parse(RES / 'drawable/modegram_launcher_background.xml')
 
+    def test_android_splash_uses_modegram_artwork(self):
+        override = ET.parse(RES / 'drawable/tg_splash_320.xml').getroot()
+        self.assertEqual(override.tag, 'bitmap')
+        self.assertEqual(override.get(ANDROID + 'src'), '@drawable/modegram_splash')
+        header = (RES / 'drawable-nodpi/modegram_splash.png').read_bytes()[:26]
+        self.assertEqual(header[:8], b'\x89PNG\r\n\x1a\n')
+        self.assertEqual(struct.unpack('>II', header[16:24]), (320, 320))
+        self.assertEqual(header[25], 6)
+        for path in ('values-v31/styles.xml', 'values-night/styles.xml'):
+            style = ET.parse(ROOT / 'TMessagesProj/src/main/res' / path).getroot()
+            start = next(s for s in style.findall('style') if s.get('name') == 'Theme.TMessages.Start')
+            icon = next(i for i in start.findall('item') if i.get('name') == 'android:windowSplashScreenAnimatedIcon')
+            self.assertEqual(icon.text, '@drawable/tg_splash_320')
+
     def test_every_density_has_rgba_launcher_and_foreground(self):
         for density, scale in DENSITIES.items():
             for name, dp in [('ic_launcher_sa', 48), ('modegram_icon_foreground', 108)]:

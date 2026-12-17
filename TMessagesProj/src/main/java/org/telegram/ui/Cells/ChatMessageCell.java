@@ -15295,6 +15295,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     public void onFailedDownload(String fileName, boolean canceled) {
+        if (!canceled && currentMessageObject != null && currentMessageObject.modeGramRetainedAfterDeletion
+                && currentMessageObject.putInDownloadsStore) {
+            Toast.makeText(getContext(), getString(R.string.ModeGramMediaDownloadFailed), Toast.LENGTH_LONG).show();
+            currentMessageObject.putInDownloadsStore = false;
+        }
         updateButtonState(true, documentAttachType == DOCUMENT_ATTACH_TYPE_AUDIO || documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC, false);
     }
 

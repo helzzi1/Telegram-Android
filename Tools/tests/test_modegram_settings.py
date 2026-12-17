@@ -75,6 +75,13 @@ class ModeGramPrivacyTest(unittest.TestCase):
             part = source[source.index(start):source.index(end, source.index(start))]
             self.assertIn('ModeGramSettings.isHideReadEnabled()', part)
             self.assertIn('!DialogObject.isEncryptedDialog(', part)
+        start = source.index('public void markDialogAsRead(')
+        end = source.index('public void fetchCommunityPendingJoinRequests(', start)
+        dialog = source[start:end]
+        self.assertIn('getMessagesStorage().processPendingRead(dialogId, maxPositiveId, maxNegativeId, scheduledCount)', dialog)
+        self.assertIn('dialog.unread_count = 0;', dialog)
+        self.assertIn('if (createReadTask && !modeGramLocalRead)', dialog)
+        self.assertNotIn('if (ModeGramSettings.isHideReadEnabled() && !DialogObject.isEncryptedDialog(dialogId)) return;', dialog)
         part = source[source.index('public void markMessageContentAsRead('):source.index('ArrayList<Integer> arrayList', source.index('public void markMessageContentAsRead('))]
         self.assertIn('!messageObject.isSecretMedia()', part)
         self.assertIn('messageObject.messageOwner.ttl_period == 0', part)

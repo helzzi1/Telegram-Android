@@ -56,6 +56,11 @@ def main():
         # Fill the launcher mask instead of leaving a thick border. The OS may
         # crop the artwork's outer corners on circular or squircle launchers.
         center_art(art, round(108 * scale), round(70 * scale)).save(directory / 'modegram_icon_foreground.png', optimize=True)
+    # Android 12+ clips splash icons to the central two thirds of their bounds.
+    # Keep the complete artwork inside that safe region on a transparent canvas.
+    splash = RES / 'drawable-nodpi' / 'modegram_splash.png'
+    splash.parent.mkdir(parents=True, exist_ok=True)
+    center_art(art, 320, 200).save(splash, optimize=True)
 
 
 if __name__ == '__main__':

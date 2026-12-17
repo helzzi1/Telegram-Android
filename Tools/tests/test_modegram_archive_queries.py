@@ -40,6 +40,7 @@ class ActualArchiveQueriesTest(unittest.TestCase):
             CREATE TABLE modegram_deleted_messages (uid INTEGER NOT NULL,
                 mid INTEGER NOT NULL, data BLOB NOT NULL, deleted_at INTEGER NOT NULL,
                 PRIMARY KEY(uid, mid));
+            CREATE TABLE modegram_deleted_dialogs (uid INTEGER PRIMARY KEY);
             CREATE TABLE messages_holes (uid INTEGER, start INTEGER, end INTEGER);
         ''')
 
@@ -130,6 +131,20 @@ class ActualArchiveQueriesTest(unittest.TestCase):
         self.assertEqual(self.db.execute(sql, (1, 99, 2147483647, 51)).fetchall(), [])
         rows = self.db.execute(sql, (1, 1, 2147483647, 51)).fetchall()
         self.assertEqual([r[0] for r in rows], [95, 80])
+
+    def test_deleted_chat_snapshot_is_visible_only_without_live_dialog(self):
+        sql = query_from_java('listWindow', 'queryFinalized', r',\s*dialogId', 'DESC')
+        self.db.execute('INSERT INTO modegram_deleted_dialogs VALUES (1)')
+        self.db.execute('INSERT INTO modegram_deleted_messages VALUES (1, 10, ?, 1)', (b'saved',))
+        self.assertEqual([row[0] for row in self.db.execute(sql, (1, 1, 20, 51))], [10])
+        self.db.execute('INSERT INTO dialogs VALUES (1, NULL)')
+        self.assertEqual(self.db.execute(sql, (1, 1, 20, 51)).fetchall(), [])
+        self.db.execute('UPDATE dialogs SET ttl_period = 60 WHERE did = 1')
+        self.assertEqual(self.db.execute(sql, (1, 1, 20, 51)).fetchall(), [])
+        self.db.execute('UPDATE dialogs SET ttl_period = 0 WHERE did = 1')
+        self.assertEqual([row[0] for row in self.db.execute(sql, (1, 1, 20, 51))], [10])
+        self.db.execute('INSERT INTO messages_v2 VALUES (1, 10, ?, 0, 0, 0)', (b'live',))
+        self.assertEqual(self.db.execute(sql, (1, 1, 20, 51)).fetchall(), [])
 
     def test_actual_window_query_direction_bounds_and_live_duplicates(self):
         self.db.execute('INSERT INTO dialogs VALUES (1, 0)')
