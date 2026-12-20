@@ -60,5 +60,6 @@ public final class ModeGramSettings {
 
     public static void setGhostEnabled(boolean enabled) {
         preferences().edit().putBoolean(GHOST, enabled).apply();
+        org.telegram.messenger.MessagesController.onModeGramGhostChanged();
     }
 }

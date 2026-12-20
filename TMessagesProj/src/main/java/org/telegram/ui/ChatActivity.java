@@ -2993,7 +2993,6 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.closeChatActivity)
             .add(NotificationCenter.messagesDeleted)
             .add(NotificationCenter.modeGramDeletedArchiveCleared)
-            .add(NotificationCenter.modeGramMessagesArchived)
             .add(NotificationCenter.modeGramArchivePageState)
             .add(NotificationCenter.historyCleared)
             .add(NotificationCenter.messageReceivedByServer)
@@ -23812,22 +23811,6 @@ public class ChatActivity extends BaseFragment implements
                 modeGramArchivePages.put(queryIndex, new ModeGramArchivePage(
                         (Integer) args[3], (Boolean) args[4], (Integer) args[5]));
             }
-        } else if (id == NotificationCenter.modeGramMessagesArchived) {
-            long archivedDialogId = (Long) args[0];
-            if (archivedDialogId == dialog_id && chatMode == MODE_DEFAULT && threadMessageId == 0 && !isTopic) {
-                ArrayList<Integer> archivedIds = (ArrayList<Integer>) args[1];
-                final DeletedArchiveReadGuard.Ticket ticket = modeGramArchiveReadGuard.snapshot(archivedIds);
-                getMessagesStorage().loadModeGramArchivedMessages(archivedDialogId, archivedIds, archived -> {
-                    if (!isFinishing() && archivedDialogId == dialog_id) {
-                        for (int i = archived.size() - 1; i >= 0; i--) {
-                            if (!modeGramArchiveReadGuard.isCurrent(ticket, archived.get(i).id)) {
-                                archived.remove(i);
-                            }
-                        }
-                        restoreModeGramArchivedMessages(archived);
-                    }
-                });
-            }
         } else if (id == NotificationCenter.modeGramDeletedArchiveCleared) {
             // No arguments means the entire account archive was cleared;
             // otherwise only the supplied dialog was invalidated.
@@ -23889,6 +23872,7 @@ public class ChatActivity extends BaseFragment implements
                 scheduleNowDialog = null;
             }
             ArrayList<Integer> removeFromChat = markAsDeletedMessages;
+            final ArrayList<Integer> albumItems = new ArrayList<>();
             if (args.length > 7 && args[7] instanceof HashMap && chatMode == MODE_DEFAULT
                     && threadMessageId == 0 && !isTopic && chatAdapter != null && !chatAdapter.isFiltered
                     && (ChatObject.isChannel(currentChat) ? channelId == -dialog_id : channelId == 0)) {
@@ -23900,12 +23884,14 @@ public class ChatActivity extends BaseFragment implements
                     boolean retainedInPlace = false;
                     for (Integer savedId : savedIds) {
                         MessageObject object = messagesDict[0].get(savedId);
-                        // Album geometry needs a separate regrouping path. Keep
-                        // the existing remove-and-restore fallback for now.
-                        if (object == null || object.getGroupId() != 0 || !deletedIds.contains(savedId)
-                                || !retainedIds.add(savedId)) {
+                        // An archive notification can cover the entire dialog. Only
+                        // reinsert album items actually removed from this loaded page.
+                        if (object == null || !deletedIds.contains(savedId)) continue;
+                        if (object.getGroupId() != 0) {
+                            albumItems.add(savedId);
                             continue;
                         }
+                        if (!retainedIds.add(savedId)) continue;
                         if (selectedObject == object) {
                             closeMenu();
                         }
@@ -23940,6 +23926,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             if (!removeFromChat.isEmpty()) {
+                if (!albumItems.isEmpty()) restoreModeGramAlbumItems(dialog_id, albumItems);
                 processDeletedMessages(removeFromChat, channelId, sent, !movedToScheduled);
             }
             if (movedToScheduled && chatMode != ChatActivity.MODE_SCHEDULED) {
@@ -28072,6 +28059,20 @@ public class ChatActivity extends BaseFragment implements
             this.hasMore = hasMore;
             this.cutoff = cutoff;
         }
+    }
+
+    private void restoreModeGramAlbumItems(long archivedDialogId, ArrayList<Integer> archivedIds) {
+        final DeletedArchiveReadGuard.Ticket ticket = modeGramArchiveReadGuard.snapshot(archivedIds);
+        getMessagesStorage().loadModeGramArchivedMessages(archivedDialogId, archivedIds, archived -> {
+            if (!isFinishing() && archivedDialogId == dialog_id) {
+                for (int i = archived.size() - 1; i >= 0; i--) {
+                    if (!modeGramArchiveReadGuard.isCurrent(ticket, archived.get(i).id)) {
+                        archived.remove(i);
+                    }
+                }
+                restoreModeGramArchivedMessages(archived);
+            }
+        });
     }
 
     /**

@@ -4612,6 +4612,9 @@ public class MessagesController extends BaseController implements NotificationCe
         statusSettingState = 0;
 
         Utilities.stageQueue.postRunnable(() -> {
+            ++modeGramPresenceGeneration;
+            modeGramGhostActive = modeGramOfflinePending = false;
+            modeGramRetryAt = 0;
             FileLog.d("cleanup: isUpdating = false");
             getConnectionsManager().setIsUpdating(false);
             updatesQueueChannels.clear();
@@ -7622,6 +7625,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
 
             getConnectionsManager().sendRequest(req, (response, error) -> {
+                if (error == null) requestModeGramOfflineAfterSend();
                 if (error == null) {
                     TLRPC.Updates updates = (TLRPC.Updates) response;
                     processUpdates(updates, false);
@@ -7654,6 +7658,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
 
             getConnectionsManager().sendRequest(req, (response, error) -> {
+                if (error == null) requestModeGramOfflineAfterSend();
                 if (error == null) {
                     TLRPC.Updates updates = (TLRPC.Updates) response;
                     processUpdates(updates, false);
@@ -7685,6 +7690,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
 
             getConnectionsManager().sendRequest(req, (response, error) -> {
+                if (error == null) requestModeGramOfflineAfterSend();
                 if (error == null) {
                     TLRPC.TL_messages_affectedMessages res = (TLRPC.TL_messages_affectedMessages) response;
                     processNewChannelDifferenceParams(res.pts, res.pts_count, channelId);
@@ -7719,6 +7725,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
 
             getConnectionsManager().sendRequest(req, (response, error) -> {
+                if (error == null) requestModeGramOfflineAfterSend();
                 if (error == null) {
                     TLRPC.TL_messages_affectedMessages res = (TLRPC.TL_messages_affectedMessages) response;
                     processNewDifferenceParams(-1, res.pts, -1, res.pts_count);
@@ -8492,6 +8499,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 req.channel.access_hash = peer.access_hash;
                 req.max_id = max_id_delete > 0 ? max_id_delete : Integer.MAX_VALUE;
                 getConnectionsManager().sendRequest(req, (response, error) -> {
+                    if (error == null) requestModeGramOfflineAfterSend();
                     if (newTaskId != 0) {
                         getMessagesStorage().removePendingTask(newTaskId);
                     }
@@ -8508,6 +8516,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 int max_id_delete_final = max_id_delete;
                 TLRPC.InputPeer peerFinal = peer;
                 getConnectionsManager().sendRequest(req, (response, error) -> {
+                    if (error == null) requestModeGramOfflineAfterSend();
                     if (newTaskId != 0) {
                         getMessagesStorage().removePendingTask(newTaskId);
                     }
@@ -8746,43 +8755,70 @@ public class MessagesController extends BaseController implements NotificationCe
 
     // All fields below are accessed on stageQueue. This is a best-effort
     // status update, not a guarantee about another client's presence display.
+    // All presence transitions run on stageQueue. Coalesce overlapping actions,
+    // but send a trailing update if a deletion completed during an earlier RPC.
     private boolean modeGramOfflinePending;
-    private boolean modeGramOfflineScheduled;
-    private boolean modeGramOfflineInFlight;
-    private long modeGramLastOfflineAttempt;
+    private boolean modeGramGhostActive;
+    private int modeGramPresenceGeneration;
+    private long modeGramRetryAt;
 
     public void requestModeGramOfflineAfterSend() {
         if (!ModeGramSettings.isGhostEnabled()) return;
         Utilities.stageQueue.postRunnable(() -> {
-            if (!ModeGramSettings.isGhostEnabled() || !getUserConfig().isClientActivated()) return;
-            modeGramOfflinePending = true;
-            scheduleModeGramOfflineAfterSend();
+            if (ModeGramSettings.isGhostEnabled() && getUserConfig().isClientActivated()) {
+                updateModeGramPresence(true);
+            }
         });
     }
 
-    private void scheduleModeGramOfflineAfterSend() {
-        if (!modeGramOfflinePending || modeGramOfflineScheduled || modeGramOfflineInFlight) return;
-        long delay = modeGramLastOfflineAttempt == 0 ? 0 :
-                Math.max(0, 1000 - (SystemClock.elapsedRealtime() - modeGramLastOfflineAttempt));
-        modeGramOfflineScheduled = true;
+    public static void onModeGramGhostChanged() {
         Utilities.stageQueue.postRunnable(() -> {
-            modeGramOfflineScheduled = false;
-            if (!ModeGramSettings.isGhostEnabled() || !getUserConfig().isClientActivated()) {
-                modeGramOfflinePending = false;
-                return;
+            for (MessagesController controller : Instance) {
+                if (controller != null && controller.getUserConfig().isClientActivated()) {
+                    controller.updateModeGramPresence(false);
+                }
             }
-            modeGramOfflinePending = false;
-            modeGramOfflineInFlight = true;
-            modeGramLastOfflineAttempt = SystemClock.elapsedRealtime();
-            TL_account.updateStatus request = new TL_account.updateStatus();
-            request.offline = true;
-            getConnectionsManager().sendRequest(request, (response, error) -> Utilities.stageQueue.postRunnable(() -> {
-                modeGramOfflineInFlight = false;
-                // A send that completed during the request needs its own update.
-                // Failed requests are not retried in a tight loop.
-                scheduleModeGramOfflineAfterSend();
-            }));
-        }, delay);
+        });
+    }
+
+    private boolean updateModeGramPresence(boolean actionCompleted) {
+        boolean ghost = ModeGramSettings.isGhostEnabled();
+        if (ghost != modeGramGhostActive) {
+            modeGramGhostActive = ghost;
+            ++modeGramPresenceGeneration;
+            if (statusRequest != 0) getConnectionsManager().cancelRequest(statusRequest, true);
+            statusRequest = statusSettingState = 0;
+            offlineSent = false;
+            lastStatusUpdateTime = modeGramRetryAt = 0;
+            modeGramOfflinePending = ghost;
+        }
+        if (!ghost) return false;
+        if (actionCompleted) modeGramOfflinePending = true;
+        if (!modeGramOfflinePending || statusSettingState == 2
+                || SystemClock.elapsedRealtime() < modeGramRetryAt) return true;
+
+        modeGramOfflinePending = false;
+        statusSettingState = 2;
+        final int generation = modeGramPresenceGeneration;
+        TL_account.updateStatus request = new TL_account.updateStatus();
+        request.offline = true;
+        statusRequest = getConnectionsManager().sendRequest(request, (response, error) -> {
+            if (generation != modeGramPresenceGeneration) return;
+            statusRequest = statusSettingState = 0;
+            offlineSent = error == null;
+            if (error != null) {
+                // Retry transient errors on a timer tick, never spin on server limits.
+                if (error.code < 0 || error.code >= 500) {
+                    modeGramOfflinePending = true;
+                    modeGramRetryAt = SystemClock.elapsedRealtime() + 5000;
+                } else {
+                    modeGramRetryAt = SystemClock.elapsedRealtime() + 60000;
+                }
+            } else if (modeGramOfflinePending && getUserConfig().isClientActivated()) {
+                updateModeGramPresence(false);
+            }
+        });
+        return true;
     }
 
     public void updateTimerProc() {
@@ -8793,7 +8829,9 @@ public class MessagesController extends BaseController implements NotificationCe
         SimBindController.getInstance(currentAccount).onTimerTick();
 
         if (getUserConfig().isClientActivated()) {
-            if (!ModeGramSettings.isGhostEnabled() && !ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
+            final boolean ghost = updateModeGramPresence(false);
+            final int presenceGeneration = modeGramPresenceGeneration;
+            if (!ghost && !ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
                 if (ApplicationLoader.mainInterfacePausedStageQueueTime != 0 && Math.abs(ApplicationLoader.mainInterfacePausedStageQueueTime - System.currentTimeMillis()) > 1000) {
                     if (statusSettingState != 1 && (lastStatusUpdateTime == 0 || Math.abs(System.currentTimeMillis() - lastStatusUpdateTime) >= 55000 || offlineSent)) {
                         statusSettingState = 1;
@@ -8805,6 +8843,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         TL_account.updateStatus req = new TL_account.updateStatus();
                         req.offline = false;
                         statusRequest = getConnectionsManager().sendRequest(req, (response, error) -> {
+                            if (presenceGeneration != modeGramPresenceGeneration) return;
                             if (error == null) {
                                 lastStatusUpdateTime = System.currentTimeMillis();
                                 offlineSent = false;
@@ -8818,7 +8857,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         });
                     }
                 }
-            } else if (statusSettingState != 2 && !offlineSent && Math.abs(System.currentTimeMillis() - getConnectionsManager().getPauseTime()) >= 2000) {
+            } else if (!ghost && statusSettingState != 2 && !offlineSent && Math.abs(System.currentTimeMillis() - getConnectionsManager().getPauseTime()) >= 2000) {
                 statusSettingState = 2;
                 if (statusRequest != 0) {
                     getConnectionsManager().cancelRequest(statusRequest, true);
@@ -8826,11 +8865,11 @@ public class MessagesController extends BaseController implements NotificationCe
                 TL_account.updateStatus req = new TL_account.updateStatus();
                 req.offline = true;
                 statusRequest = getConnectionsManager().sendRequest(req, (response, error) -> {
+                    if (presenceGeneration != modeGramPresenceGeneration) return;
                     if (error == null) {
                         offlineSent = true;
                     } else {
-                        // Retry failed offline updates while ghost mode is active.
-                        if (ModeGramSettings.isGhostEnabled()) statusSettingState = 0;
+                        statusSettingState = 0;
                         if (lastStatusUpdateTime != 0) {
                             lastStatusUpdateTime += 5000;
                         }
@@ -12744,7 +12783,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMessageContentAsRead(MessageObject messageObject) {
-        if (ModeGramSettings.isHideReadEnabled() && !DialogObject.isEncryptedDialog(messageObject.getDialogId())
+        if ((ModeGramSettings.isHideReadEnabled() || ModeGramSettings.isGhostEnabled()) && !DialogObject.isEncryptedDialog(messageObject.getDialogId())
                 && messageObject.messageOwner.ttl == 0 && messageObject.messageOwner.ttl_period == 0
                 && !messageObject.isSecretMedia()) return;
         if (messageObject.scheduled) {
@@ -12785,7 +12824,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMentionMessageAsRead(int mid, long channelId, long did) {
-        if (ModeGramSettings.isHideReadEnabled()) return;
+        if ((ModeGramSettings.isHideReadEnabled() || ModeGramSettings.isGhostEnabled())) return;
         getMessagesStorage().markMentionMessageAsRead(-channelId, mid, did);
         if (channelId != 0) {
             TLRPC.TL_channels_readMessageContents req = new TLRPC.TL_channels_readMessageContents();
@@ -12912,7 +12951,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     private void completeReadTask(ReadTask task) {
         // Discard delayed receipts queued before the setting was enabled.
-        if (ModeGramSettings.isHideReadEnabled() && !DialogObject.isEncryptedDialog(task.dialogId)) return;
+        if ((ModeGramSettings.isHideReadEnabled() || ModeGramSettings.isGhostEnabled()) && !DialogObject.isEncryptedDialog(task.dialogId)) return;
         if (task.replyId != 0 && task.monoForumPeerId == 0) {
             TLRPC.TL_messages_readDiscussion req = new TLRPC.TL_messages_readDiscussion();
             req.msg_id = (int) task.replyId;
@@ -13015,7 +13054,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMentionsAsRead(long dialogId, long topicId) {
-        if (ModeGramSettings.isHideReadEnabled()) return;
+        if ((ModeGramSettings.isHideReadEnabled() || ModeGramSettings.isGhostEnabled())) return;
         if (DialogObject.isEncryptedDialog(dialogId) || dialogId == getUserConfig().getClientUserId()) {
             return;
         }
@@ -13032,7 +13071,7 @@ public class MessagesController extends BaseController implements NotificationCe
     public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {
         // Keep Telegram's local unread counters and notifications in sync, but
         // never queue a server receipt for a chat opened in this mode.
-        final boolean modeGramLocalRead = ModeGramSettings.isHideReadEnabled() && !DialogObject.isEncryptedDialog(dialogId);
+        final boolean modeGramLocalRead = (ModeGramSettings.isHideReadEnabled() || ModeGramSettings.isGhostEnabled()) && !DialogObject.isEncryptedDialog(dialogId);
         boolean createReadTask;
 
         if (threadId != 0) {
@@ -21721,6 +21760,7 @@ public class MessagesController extends BaseController implements NotificationCe
         req.revoke = forAll;
 
         getConnectionsManager().sendRequest(req, (response, error) -> {
+            if (error == null) requestModeGramOfflineAfterSend();
             if (error == null) {
                 TLRPC.TL_messages_affectedHistory res = (TLRPC.TL_messages_affectedHistory) response;
                 processNewDifferenceParams(-1, res.pts, -1, res.pts_count);
