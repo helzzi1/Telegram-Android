@@ -6,7 +6,7 @@
     <string name="ModeGramDeletedChatsShortInfo">Opens locally saved copies of deleted chats and messages. Files may no longer be available.</string>
     <string name="ModeGramExpiringMediaShortInfo">Shows metadata of received self-destructing photos and videos, not the files. Downloading later is not guaranteed.</string>
     <string name="ModeGramHideReadShortInfo">Hides read receipts, story views and voice playback even outside Ghost mode. Excludes secret chats and disappearing media.</string>
-    <string name="ModeGramGhostOptions">What to hide in Ghost mode</string>
+    <string name="ModeGramGhostOptions">What to hide</string>
     <string name="ModeGramGhostOnline">Online status</string>
     <string name="ModeGramGhostRead">Message read receipts</string>
     <string name="ModeGramGhostStories">Story views</string>
@@ -12272,4 +12272,6 @@
     <string name="ModeGramVoice">Voice message</string>
     <string name="ModeGramPhoto">Photo</string>
     <string name="ModeGramAttachment">Attachment</string>
+    <string name="ModeGramActive">Ghost mode on</string>
+    <string name="ModeGramInactive">Ghost mode off</string>
 </resources>

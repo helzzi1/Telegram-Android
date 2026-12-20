@@ -1,7 +1,7 @@
 package org.telegram.ui;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
+import android.graphics.Typeface;
 import android.widget.CheckBox;
 import android.widget.Toast;
 import org.telegram.messenger.modegram.ModeGramSettings.GhostOption;
@@ -28,7 +28,7 @@ public class ModeGramSettingsActivity extends BaseFragment {
     private final boolean options;
     private LinearLayout content;
     private Switch ghostCell;
-    private TextView status;
+    private TextView status, headline;
 
     public ModeGramSettingsActivity() { this(false); }
     private ModeGramSettingsActivity(boolean options) { this.options = options; }
@@ -59,7 +59,8 @@ public class ModeGramSettingsActivity extends BaseFragment {
         LinearLayout hero = card(true);
         LinearLayout top = line(context);
         hero.addView(top);
-        status = banner(top, R.drawable.mg_ghost, R.string.ModeGramGhost);
+        headline = label(context, R.string.ModeGramGhost, 19, WHITE);
+        status = banner(top, R.drawable.mg_ghost, headline);
         ghostCell = toggle(top, R.string.ModeGramGhost, ModeGramSettings.isGhostEnabled(), enabled -> {
             ModeGramSettings.setGhostEnabled(enabled);
             refreshStatus();
@@ -68,31 +69,33 @@ public class ModeGramSettingsActivity extends BaseFragment {
         if (options) {
             heading(R.string.ModeGramGhostOptions);
             LinearLayout panel = card(false);
-            addGhostOption(panel, GhostOption.ONLINE, R.string.ModeGramGhostOnline);
-            addGhostOption(panel, GhostOption.READ, R.string.ModeGramGhostRead);
-            addGhostOption(panel, GhostOption.STORIES, R.string.ModeGramGhostStories);
-            addGhostOption(panel, GhostOption.TYPING, R.string.ModeGramGhostTyping);
-            addGhostOption(panel, GhostOption.RECORDING, R.string.ModeGramGhostRecording);
-            addGhostOption(panel, GhostOption.UPLOADS, R.string.ModeGramGhostUploads);
-            addGhostOption(panel, GhostOption.PLAYBACK, R.string.ModeGramGhostPlayback);
+            addGhostOption(panel, GhostOption.ONLINE, R.drawable.mg_online, R.string.ModeGramGhostOnline);
+            addGhostOption(panel, GhostOption.READ, R.drawable.mg_read, R.string.ModeGramGhostRead);
+            addGhostOption(panel, GhostOption.STORIES, R.drawable.mg_stories, R.string.ModeGramGhostStories);
+            addGhostOption(panel, GhostOption.TYPING, R.drawable.mg_typing, R.string.ModeGramGhostTyping);
+            addGhostOption(panel, GhostOption.RECORDING, R.drawable.mg_recording, R.string.ModeGramGhostRecording);
+            addGhostOption(panel, GhostOption.UPLOADS, R.drawable.mg_uploads, R.string.ModeGramGhostUploads);
+            addGhostOption(panel, GhostOption.PLAYBACK, R.drawable.mg_playback, R.string.ModeGramGhostPlayback);
             TextView note = label(context, R.string.ModeGramGhostShortInfo, 14, MUTED);
             note.setPadding(dp(10), dp(14), dp(10), 0);
+            note.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.mg_info, 0, 0, 0);
+            note.setCompoundDrawablePadding(dp(10));
             content.addView(note);
         } else {
-            link(hero, R.drawable.msg_settings_old, R.string.ModeGramConfigure,
+            link(hero, R.drawable.mg_gear, R.string.ModeGramConfigure,
                     () -> presentFragment(new ModeGramSettingsActivity(true)));
             heading(R.string.ModeGramMessages);
             LinearLayout messages = card(false);
-            toggle(item(messages, R.drawable.msg_delete, R.string.ModeGramAntiDeletion),
+            toggle(item(messages, R.drawable.mg_delete, R.string.ModeGramAntiDeletion),
                     R.string.ModeGramAntiDeletion, ModeGramSettings.isAntiDeletionEnabled(), ModeGramSettings::setAntiDeletionEnabled);
-            toggle(item(messages, R.drawable.msg_edit, R.string.ModeGramEditedHistory),
+            toggle(item(messages, R.drawable.mg_edit, R.string.ModeGramEditedHistory),
                     R.string.ModeGramEditedHistory, ModeGramSettings.isEditedHistoryEnabled(), ModeGramSettings::setEditedHistoryEnabled);
-            link(messages, R.drawable.msg_archive, R.string.ModeGramDeletedChats,
+            link(messages, R.drawable.mg_box, R.string.ModeGramDeletedChats,
                     () -> presentFragment(new ModeGramDeletedChatsActivity()));
-            link(messages, R.drawable.msg_autodelete, R.string.ModeGramExpiringMedia,
+            link(messages, R.drawable.mg_timer, R.string.ModeGramExpiringMedia,
                     () -> presentFragment(new ModeGramDeletedChatsActivity(true)));
             heading(R.string.ModeGramDownloads);
-            toggle(item(card(false), R.drawable.msg_download, R.string.ModeGramFastDownload),
+            toggle(item(card(false), R.drawable.mg_bolt, R.string.ModeGramFastDownload),
                     R.string.ModeGramFastDownload, ModeGramSettings.isFastDownloadEnabled(), ModeGramSettings::setFastDownloadEnabled);
         }
         return scroll;
@@ -100,7 +103,8 @@ public class ModeGramSettingsActivity extends BaseFragment {
 
     private void refreshStatus() {
         boolean enabled = ModeGramSettings.isGhostEnabled();
-        if (enabled && options) {
+        if (options) headline.setText(LocaleController.getString(enabled ? R.string.ModeGramActive : R.string.ModeGramInactive));
+        if (options) {
             int count = 0;
             for (GhostOption option : GhostOption.values()) if (ModeGramSettings.includes(option)) count++;
             status.setText(LocaleController.formatString(R.string.ModeGramCount, count));
@@ -120,7 +124,7 @@ public class ModeGramSettingsActivity extends BaseFragment {
     private LinearLayout card(boolean hero) {
         LinearLayout group = new LinearLayout(content.getContext());
         group.setOrientation(LinearLayout.VERTICAL);
-        group.setBackground(surface(hero));
+        group.setBackground(hero ? sky(group.getContext()) : surface(false));
         content.addView(group, new LinearLayout.LayoutParams(-1, -2));
         return group;
     }
@@ -136,7 +140,6 @@ public class ModeGramSettingsActivity extends BaseFragment {
         LinearLayout row = line(parent.getContext());
         ImageView image = new ImageView(row.getContext());
         image.setImageResource(icon);
-        image.setColorFilter(ACCENT);
         row.addView(image, dp(24), dp(24));
         TextView name = label(row.getContext(), title, 16, WHITE);
         name.setPadding(dp(12), 0, dp(6), 0);
@@ -147,9 +150,7 @@ public class ModeGramSettingsActivity extends BaseFragment {
 
     private void link(LinearLayout parent, int icon, int title, Runnable open) {
         LinearLayout row = item(parent, icon, title);
-        TextView arrow = label(row.getContext(), 0, 26, MUTED);
-        arrow.setText(LocaleController.isRTL ? "‹" : "›");
-        row.addView(arrow);
+        row.addView(chevron(row.getContext()), dp(24), dp(24));
         row.setOnClickListener(v -> open.run());
     }
 
@@ -165,7 +166,7 @@ public class ModeGramSettingsActivity extends BaseFragment {
         button.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
         button.setChecked(enabled, false);
         button.setContentDescription(LocaleController.getString(title));
-        row.addView(button, dp(37), dp(20));
+        row.addView(button, dp(40), dp(24));
         View.OnClickListener change = v -> {
             boolean next = !button.isChecked();
             action.set(next);
@@ -176,15 +177,18 @@ public class ModeGramSettingsActivity extends BaseFragment {
         return button;
     }
 
-    private void addGhostOption(LinearLayout panel, GhostOption option, int title) {
+    private void addGhostOption(LinearLayout panel, GhostOption option, int icon, int title) {
         if (panel.getChildCount() > 0) divider(panel);
         CheckBox box = new CheckBox(panel.getContext());
         box.setText(LocaleController.getString(title));
         box.setTextColor(WHITE);
-        box.setTextSize(15);
-        box.setMinHeight(dp(56));
-        box.setPadding(dp(10), dp(8), dp(10), dp(8));
-        box.setButtonTintList(ColorStateList.valueOf(0xFFBB98FF));
+        box.setTextSize(16);
+        box.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        box.setButtonDrawable((android.graphics.drawable.Drawable) null);
+        box.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, R.drawable.mg_selection, 0);
+        box.setCompoundDrawablePadding(dp(12));
+        box.setMinHeight(dp(58));
+        box.setPadding(dp(14), dp(10), dp(14), dp(10));
         box.setChecked(ModeGramSettings.includes(option));
         box.setOnClickListener(v -> {
             if (!ModeGramSettings.setIncluded(option, box.isChecked())) {

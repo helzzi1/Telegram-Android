@@ -159,8 +159,8 @@ public class ModeGramDeletedChatsActivity extends BaseFragment implements Notifi
             LinearLayout header = new LinearLayout(context);
             header.setOrientation(LinearLayout.VERTICAL);
             LinearLayout hero = line(context);
-            hero.setBackground(surface(true));
-            banner(hero, R.drawable.mg_archive, R.string.ModeGramArchive)
+            hero.setBackground(sky(context));
+            banner(hero, R.drawable.mg_archive, label(context, R.string.ModeGramArchive, 19, WHITE))
                     .setText(LocaleController.getString(R.string.ModeGramPickChat));
             header.addView(hero);
             header.setPadding(0, 0, 0, dp(14));
@@ -229,11 +229,17 @@ public class ModeGramDeletedChatsActivity extends BaseFragment implements Notifi
         });
     }
 
+    private static final int[][] AVATARS = {
+            {0xFFF381FF, 0xFF8120C1}, {0xFF59DEFF, 0xFF1862FF}, {0xFFFFCC52, 0xFFD229D7},
+            {0xFF78FA82, 0xFF00A7C6}, {0xFFFF829C, 0xFFF01E87}
+    };
+
     private final class ArchiveRow {
         final LinearLayout row;
         final TextView avatar, name, preview, time;
         final GradientDrawable background = new GradientDrawable();
         final GradientDrawable circle = new GradientDrawable();
+        final android.graphics.drawable.LayerDrawable separator;
         int generation;
         long boundId, boundUser;
         boolean boundLocked;
@@ -241,12 +247,20 @@ public class ModeGramDeletedChatsActivity extends BaseFragment implements Notifi
         ArchiveRow(Context context) {
             row = line(context);
             row.setTag(this);
-            row.setMinimumHeight(dp(72));
-            background.setColor(CARD);
+            row.setMinimumHeight(dp(68));
+            separator = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                    new android.graphics.drawable.ColorDrawable(0x44A8A0C5)
+            });
+            separator.setLayerInset(0, dp(14), 0, dp(14), 0);
+            separator.setLayerHeight(0, Math.max(1, dp(0.45f)));
+            separator.setLayerGravity(0, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL);
+            background.setColors(new int[]{0xFF201F2D, CARD, 0xFF191827});
+            background.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
             row.setBackground(background);
             avatar = label(context, 0, 20, WHITE);
             avatar.setGravity(Gravity.CENTER);
             circle.setShape(GradientDrawable.OVAL);
+            circle.setOrientation(GradientDrawable.Orientation.TL_BR);
             avatar.setBackground(circle);
             row.addView(avatar, dp(44), dp(44));
             LinearLayout labels = new LinearLayout(context);
@@ -254,6 +268,7 @@ public class ModeGramDeletedChatsActivity extends BaseFragment implements Notifi
             labels.setPadding(dp(12), 0, dp(6), 0);
             name = label(context, 0, 16, WHITE);
             preview = label(context, 0, 14, MUTED);
+            preview.setPadding(0, dp(3), 0, 0);
             for (TextView field : new TextView[]{name, preview}) {
                 field.setSingleLine();
                 field.setEllipsize(TextUtils.TruncateAt.END);
@@ -262,14 +277,13 @@ public class ModeGramDeletedChatsActivity extends BaseFragment implements Notifi
             row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
             time = label(context, 0, 13, MUTED);
             row.addView(time);
-            TextView arrow = label(context, 0, 24, MUTED);
-            arrow.setText(LocaleController.isRTL ? "‹  " : "  ›");
-            row.addView(arrow);
+            row.addView(chevron(context), dp(24), dp(24));
         }
 
         void bind(MessagesStorage.ModeGramDeletedDialog dialog, boolean first, boolean last) {
             long user = getUserConfig().getClientUserId();
             int top = first ? dp(18) : 0, bottom = last ? dp(18) : 0;
+            row.setForeground(last ? null : separator);
             background.setCornerRadii(new float[]{top,top,top,top,bottom,bottom,bottom,bottom});
             boolean locked = ChatPasswordStore.isLocked(user, dialog.id);
             if (generation != 0 && boundId == dialog.id && boundUser == user && boundLocked == locked) return;
@@ -277,8 +291,8 @@ public class ModeGramDeletedChatsActivity extends BaseFragment implements Notifi
             boundId = dialog.id;
             boundUser = user;
             boundLocked = locked;
-            circle.setColors(new int[]{android.graphics.Color.HSVToColor(new float[]{Math.abs(dialog.id % 360), .65f, .93f}),
-                    android.graphics.Color.HSVToColor(new float[]{Math.abs(dialog.id % 360) * .8f, .8f, .75f})});
+            int[] palette = AVATARS[(int) Math.abs(dialog.id % AVATARS.length)];
+            circle.setColors(palette);
             name.setText(dialog.title);
             avatar.setText(dialog.title.isEmpty() ? "?" : dialog.title.substring(0, dialog.title.offsetByCodePoints(0, 1)));
             time.setText("");

@@ -6,7 +6,7 @@
     <string name="ModeGramDeletedChatsShortInfo">Открывает сохранённые на устройстве копии удалённых чатов и сообщений. Файлы могут быть недоступны.</string>
     <string name="ModeGramExpiringMediaShortInfo">Показывает данные полученных самоуничтожающихся фото и видео, а не сами файлы. Скачать их позже получится не всегда.</string>
     <string name="ModeGramHideReadShortInfo">Независимо от режима призрака скрывает прочтение сообщений, просмотр историй и прослушивание голосовых. Не действует на секретные чаты и исчезающие медиа.</string>
-    <string name="ModeGramGhostOptions">Что скрывать в режиме призрака</string>
+    <string name="ModeGramGhostOptions">Что скрывать</string>
     <string name="ModeGramGhostOnline">Статус «в сети»</string>
     <string name="ModeGramGhostRead">Прочтение сообщений</string>
     <string name="ModeGramGhostStories">Просмотр историй</string>
@@ -360,4 +360,6 @@
     <string name="ModeGramVoice">Голосовое сообщение</string>
     <string name="ModeGramPhoto">Фото</string>
     <string name="ModeGramAttachment">Вложение</string>
+    <string name="ModeGramActive">Режим включён</string>
+    <string name="ModeGramInactive">Режим выключен</string>
 </resources>
