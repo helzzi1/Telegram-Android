@@ -420,6 +420,32 @@ public class ConnectionsManager extends BaseController {
         return requestToken;
     }
 
+    // Only actual sends count. Scheduling a future message and background
+    // secret-chat service traffic must not trigger a presence request.
+    private static boolean isModeGramMessageSend(TLObject object) {
+        if (object instanceof TLRPC.TL_messages_sendMessage) {
+            return ((TLRPC.TL_messages_sendMessage) object).schedule_date == 0;
+        }
+        if (object instanceof TLRPC.TL_messages_sendMedia) {
+            return ((TLRPC.TL_messages_sendMedia) object).schedule_date == 0;
+        }
+        if (object instanceof TLRPC.TL_messages_sendMultiMedia) {
+            return ((TLRPC.TL_messages_sendMultiMedia) object).schedule_date == 0;
+        }
+        if (object instanceof TLRPC.TL_messages_forwardMessages) {
+            return ((TLRPC.TL_messages_forwardMessages) object).schedule_date == 0;
+        }
+        if (object instanceof TLRPC.TL_messages_sendInlineBotResult) {
+            return ((TLRPC.TL_messages_sendInlineBotResult) object).schedule_date == 0;
+        }
+        return object instanceof TLRPC.TL_messages_sendScheduledMessages
+                || object instanceof TLRPC.TL_messages_sendQuickReplyMessages
+                || object instanceof TLRPC.TL_messages_sendEncrypted
+                || object instanceof TLRPC.TL_messages_sendEncryptedFile
+                || object instanceof TLRPC.TL_messages_sendEncryptedMultiMedia
+                || object instanceof org.telegram.tgnet.tl.TL_ephemeral.TL_sendMessage;
+    }
+
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
@@ -486,6 +512,14 @@ public class ConnectionsManager extends BaseController {
                     final TLObject finalResponse = resp;
                     final TLRPC.TL_error finalError = error;
                     Utilities.stageQueue.postRunnable(() -> {
+                        if (finalError == null && finalResponse != null && isModeGramMessageSend(object)) {
+                            try {
+                                MessagesController.getInstance(currentAccount).requestModeGramOfflineAfterSend();
+                            } catch (Exception e) {
+                                // Presence must never interrupt the message acknowledgement.
+                                FileLog.e(e);
+                            }
+                        }
                         if (onComplete != null) {
                             onComplete.run(finalResponse, finalError);
                         } else if (onCompleteTimestamp != null) {

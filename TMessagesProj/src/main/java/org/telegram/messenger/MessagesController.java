@@ -8763,12 +8763,13 @@ public class MessagesController extends BaseController implements NotificationCe
     private long modeGramRetryAt;
 
     public void requestModeGramOfflineAfterSend() {
-        if (!ModeGramSettings.isGhostEnabled()) return;
-        Utilities.stageQueue.postRunnable(() -> {
-            if (ModeGramSettings.isGhostEnabled() && getUserConfig().isClientActivated()) {
-                updateModeGramPresence(true);
-            }
-        });
+        if (Thread.currentThread() != Utilities.stageQueue) {
+            Utilities.stageQueue.postRunnable(this::requestModeGramOfflineAfterSend);
+            return;
+        }
+        if (ModeGramSettings.isGhostEnabled() && getUserConfig().isClientActivated()) {
+            updateModeGramPresence(true);
+        }
     }
 
     public static void onModeGramGhostChanged() {
@@ -8802,7 +8803,8 @@ public class MessagesController extends BaseController implements NotificationCe
         final int generation = modeGramPresenceGeneration;
         TL_account.updateStatus request = new TL_account.updateStatus();
         request.offline = true;
-        statusRequest = getConnectionsManager().sendRequest(request, (response, error) -> {
+        // Already on stageQueue. Dispatch now, with the usual asynchronous response.
+        statusRequest = getConnectionsManager().sendRequestSync(request, (response, error) -> {
             if (generation != modeGramPresenceGeneration) return;
             statusRequest = statusSettingState = 0;
             offlineSent = error == null;
@@ -8817,7 +8819,8 @@ public class MessagesController extends BaseController implements NotificationCe
             } else if (modeGramOfflinePending && getUserConfig().isClientActivated()) {
                 updateModeGramPresence(false);
             }
-        });
+        }, null, null, 0, ConnectionsManager.DEFAULT_DATACENTER_ID,
+                ConnectionsManager.ConnectionTypeGeneric, true);
         return true;
     }
 
