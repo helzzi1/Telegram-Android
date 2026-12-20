@@ -1,0 +1,30 @@
+name: ModeGram test APK
+on:
+  push:
+    branches: [modegram/adaptive-lite-defaults]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android tools
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Build debug APK
+        run: bash gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modegram-test-apk
+          path: TMessagesProj_App/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 3
