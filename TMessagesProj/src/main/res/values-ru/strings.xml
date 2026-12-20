@@ -5,8 +5,17 @@
     <string name="ModeGramEditedHistoryShortInfo">Сохраняет прежний текст и подписи изменённых сообщений. Секретные и самоуничтожающиеся чаты исключены.</string>
     <string name="ModeGramDeletedChatsShortInfo">Открывает сохранённые на устройстве копии удалённых чатов и сообщений. Файлы могут быть недоступны.</string>
     <string name="ModeGramExpiringMediaShortInfo">Показывает данные полученных самоуничтожающихся фото и видео, а не сами файлы. Скачать их позже получится не всегда.</string>
-    <string name="ModeGramHideReadShortInfo">Старается скрыть прочтение чатов и просмотр историй. Ответы, реакции и другие устройства могут выдать активность; секретные чаты исключены.</string>
-    <string name="ModeGramGhostShortInfo">Скрывает обычные сигналы «в сети» и «печатает». Telegram или другие сеансы всё равно могут показать вас в сети.</string>
+    <string name="ModeGramHideReadShortInfo">Независимо от режима призрака скрывает прочтение сообщений, просмотр историй и прослушивание голосовых. Не действует на секретные чаты и исчезающие медиа.</string>
+    <string name="ModeGramGhostOptions">Что скрывать в режиме призрака</string>
+    <string name="ModeGramGhostOnline">Статус «в сети»</string>
+    <string name="ModeGramGhostRead">Прочтение сообщений</string>
+    <string name="ModeGramGhostStories">Просмотр историй</string>
+    <string name="ModeGramGhostTyping">Набор текста и выбор стикеров</string>
+    <string name="ModeGramGhostRecording">Запись голосовых и кружков</string>
+    <string name="ModeGramGhostUploads">Отправку файлов и медиа</string>
+    <string name="ModeGramGhostPlayback">Прослушивание голосовых и просмотр кружков</string>
+    <string name="ModeGramGhostKeepOne">Оставьте хотя бы одну функцию</string>
+    <string name="ModeGramGhostShortInfo">Действует для всех аккаунтов на этом устройстве. Telegram может показать вас в сети при отправке сообщения. Отметки в секретных чатах и для исчезающих медиа не скрываются. Закройте историю перед отключением режима.</string>
     <string name="ModeGramFastDownloadShortInfo">Использует больше соединений для подходящих больших файлов. Ускорение не гарантировано; действует для новых загрузок.</string>
 
     <string name="ModeGramFirstMessage">К первому сообщению</string>
@@ -62,7 +71,7 @@
     <string name="ModeGramMediaDownloading">Скачивание. Когда оно завершится, нажмите на файл ещё раз.</string>
     <string name="ModeGramMediaReady">Файл скачан. Нажмите ещё раз, чтобы открыть.</string>
     <string name="ModeGramMediaDownloadFailed">Не удалось скачать файл. Проверьте интернет: возможно, файл больше недоступен в Telegram.</string>
-    <string name="ModeGramHideRead">Не отмечать сообщения и истории просмотренными</string>
+    <string name="ModeGramHideRead">Всегда скрывать прочтение и просмотры</string>
     <string name="ModeGramHideReadInfo">Пока включено, приложение старается не отправлять отметки о прочтении обычных чатов и просмотре историй с этого устройства. Истории могут оставаться непросмотренными в списке. Перед выключением закройте истории: при повторном просмотре отметка может отправиться. Ответы и реакции могут выдать вас. Другие устройства и действия тоже могут отправить отметки. Счётчики чатов убираются только на этом устройстве и могут вернуться после синхронизации. Секретные чаты и самоуничтожающиеся медиа исключены.</string>
     <string name="ModeGramGhost">Режим призрака</string>
     <string name="ModeGramGhostInfo">Не отправлять с этого устройства обычные сигналы «в сети» и «печатает». Telegram или другие сеансы всё равно могут показать вас в сети, особенно при отправке сообщений и других действиях. Настройка действует для всех аккаунтов на устройстве.</string>

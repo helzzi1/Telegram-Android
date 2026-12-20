@@ -8767,7 +8767,7 @@ public class MessagesController extends BaseController implements NotificationCe
             Utilities.stageQueue.postRunnable(this::requestModeGramOfflineAfterSend);
             return;
         }
-        if (ModeGramSettings.isGhostEnabled() && getUserConfig().isClientActivated()) {
+        if (ModeGramSettings.hides(ModeGramSettings.GhostOption.ONLINE) && getUserConfig().isClientActivated()) {
             updateModeGramPresence(true);
         }
     }
@@ -8783,7 +8783,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private boolean updateModeGramPresence(boolean actionCompleted) {
-        boolean ghost = ModeGramSettings.isGhostEnabled();
+        boolean ghost = ModeGramSettings.hides(ModeGramSettings.GhostOption.ONLINE);
         if (ghost != modeGramGhostActive) {
             modeGramGhostActive = ghost;
             ++modeGramPresenceGeneration;
@@ -9708,7 +9708,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean sendTyping(long dialogId, long threadMsgId, int action, String emojicon, int classGuid) {
-        if (ModeGramSettings.isGhostEnabled()) return false;
+        if (ModeGramSettings.hideActivity(action)) return false;
         if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
             return false;
         }
@@ -12786,9 +12786,6 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMessageContentAsRead(MessageObject messageObject) {
-        if ((ModeGramSettings.isHideReadEnabled() || ModeGramSettings.isGhostEnabled()) && !DialogObject.isEncryptedDialog(messageObject.getDialogId())
-                && messageObject.messageOwner.ttl == 0 && messageObject.messageOwner.ttl_period == 0
-                && !messageObject.isSecretMedia()) return;
         if (messageObject.scheduled) {
             return;
         }
@@ -12800,6 +12797,12 @@ public class MessagesController extends BaseController implements NotificationCe
         long dialogId = messageObject.getDialogId();
         getMessagesStorage().markMessagesContentAsRead(dialogId, arrayList, 0, 0);
         getNotificationCenter().postNotificationName(NotificationCenter.messagesReadContent, dialogId, arrayList);
+        // Keep playback state on this device. Never bypass expiring-media timers.
+        if (!DialogObject.isEncryptedDialog(dialogId) && messageObject.messageOwner.ttl == 0
+                && messageObject.messageOwner.ttl_period == 0 && !messageObject.isSecretMedia()
+                && !messageObject.isVoiceOnce() && !messageObject.isRoundOnce()
+                && ((messageObject.isVoice() || messageObject.isRoundVideo())
+                    ? ModeGramSettings.hidePlayback() : ModeGramSettings.hideReadReceipts())) return;
         if (messageObject.getId() < 0) {
             markMessageAsRead(messageObject.getDialogId(), messageObject.messageOwner.random_id, Integer.MIN_VALUE);
         } else {
@@ -12827,7 +12830,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMentionMessageAsRead(int mid, long channelId, long did) {
-        if ((ModeGramSettings.isHideReadEnabled() || ModeGramSettings.isGhostEnabled())) return;
+        if (ModeGramSettings.hideReadReceipts()) return;
         getMessagesStorage().markMentionMessageAsRead(-channelId, mid, did);
         if (channelId != 0) {
             TLRPC.TL_channels_readMessageContents req = new TLRPC.TL_channels_readMessageContents();
@@ -12954,7 +12957,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     private void completeReadTask(ReadTask task) {
         // Discard delayed receipts queued before the setting was enabled.
-        if ((ModeGramSettings.isHideReadEnabled() || ModeGramSettings.isGhostEnabled()) && !DialogObject.isEncryptedDialog(task.dialogId)) return;
+        if (ModeGramSettings.hideReadReceipts() && !DialogObject.isEncryptedDialog(task.dialogId)) return;
         if (task.replyId != 0 && task.monoForumPeerId == 0) {
             TLRPC.TL_messages_readDiscussion req = new TLRPC.TL_messages_readDiscussion();
             req.msg_id = (int) task.replyId;
@@ -13057,7 +13060,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMentionsAsRead(long dialogId, long topicId) {
-        if ((ModeGramSettings.isHideReadEnabled() || ModeGramSettings.isGhostEnabled())) return;
+        if (ModeGramSettings.hideReadReceipts()) return;
         if (DialogObject.isEncryptedDialog(dialogId) || dialogId == getUserConfig().getClientUserId()) {
             return;
         }
@@ -13074,7 +13077,7 @@ public class MessagesController extends BaseController implements NotificationCe
     public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {
         // Keep Telegram's local unread counters and notifications in sync, but
         // never queue a server receipt for a chat opened in this mode.
-        final boolean modeGramLocalRead = (ModeGramSettings.isHideReadEnabled() || ModeGramSettings.isGhostEnabled()) && !DialogObject.isEncryptedDialog(dialogId);
+        final boolean modeGramLocalRead = ModeGramSettings.hideReadReceipts() && !DialogObject.isEncryptedDialog(dialogId);
         boolean createReadTask;
 
         if (threadId != 0) {

@@ -5,8 +5,17 @@
     <string name="ModeGramEditedHistoryShortInfo">Saves earlier text and captions of eligible edited messages. Secret and expiring chats are excluded.</string>
     <string name="ModeGramDeletedChatsShortInfo">Opens locally saved copies of deleted chats and messages. Files may no longer be available.</string>
     <string name="ModeGramExpiringMediaShortInfo">Shows metadata of received self-destructing photos and videos, not the files. Downloading later is not guaranteed.</string>
-    <string name="ModeGramHideReadShortInfo">Tries to hide chat read receipts and story views. Replies, reactions and other devices can reveal activity; secret chats are excluded.</string>
-    <string name="ModeGramGhostShortInfo">Suppresses normal online and typing signals. Telegram or other sessions can still show you online.</string>
+    <string name="ModeGramHideReadShortInfo">Hides read receipts, story views and voice playback even outside Ghost mode. Excludes secret chats and disappearing media.</string>
+    <string name="ModeGramGhostOptions">What to hide in Ghost mode</string>
+    <string name="ModeGramGhostOnline">Online status</string>
+    <string name="ModeGramGhostRead">Message read receipts</string>
+    <string name="ModeGramGhostStories">Story views</string>
+    <string name="ModeGramGhostTyping">Typing and choosing stickers</string>
+    <string name="ModeGramGhostRecording">Recording voice and video messages</string>
+    <string name="ModeGramGhostUploads">File and media upload indicators</string>
+    <string name="ModeGramGhostPlayback">Voice and video message playback</string>
+    <string name="ModeGramGhostKeepOne">Keep at least one option selected</string>
+    <string name="ModeGramGhostShortInfo">Applies to all accounts on this device. Telegram may show you online when you send a message. Secret chat and disappearing media receipts are excluded. Close stories before turning this off.</string>
     <string name="ModeGramFastDownloadShortInfo">Uses more parallel connections for eligible large downloads. Speed is not guaranteed; applies to new downloads.</string>
 
     <string name="ModeGramFirstMessage">Go to first message</string>
@@ -62,7 +71,7 @@
     <string name="ModeGramMediaDownloading">Downloading. Tap the file again when it is ready.</string>
     <string name="ModeGramMediaReady">File downloaded. Tap it again to open.</string>
     <string name="ModeGramMediaDownloadFailed">Could not download this file. Check your connection; the file may no longer be available on Telegram.</string>
-    <string name="ModeGramHideRead">Do not mark messages or stories as read</string>
+    <string name="ModeGramHideRead">Always hide reads and views</string>
     <string name="ModeGramHideReadInfo">Prevents automatic read receipts for ordinary chats and story views from this device while enabled. Story rings may remain unread. Close stories before turning this off; viewing them again can send a view. Replies and reactions can reveal you. Other devices and actions may still send receipts. Chat unread counters are cleared only locally and may return after syncing. Secret chats and self-destructing media are excluded.</string>
     <string name="ModeGramGhost">Ghost mode</string>
     <string name="ModeGramGhostInfo">Avoid sending online status and ordinary typing indicators from this device. Telegram or other sessions may still show you online, especially when you send messages or interact. Applies to all accounts on this device.</string>

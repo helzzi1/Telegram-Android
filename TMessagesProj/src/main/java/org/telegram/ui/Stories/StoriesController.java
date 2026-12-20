@@ -1332,7 +1332,7 @@ public class StoriesController {
         }
         final long dialogId = DialogObject.getPeerDialogId(userStories.peer);
         // Do not advance local/server read state: it must not be queued and sent later.
-        if (dialogId != getSelfUserId() && ModeGramSettings.isHideReadEnabled()) return false;
+        if (dialogId != getSelfUserId() && ModeGramSettings.hideStoryViews()) return false;
         if (storyItem.justUploaded) {
             storyItem.justUploaded = false;
         }
@@ -3771,7 +3771,7 @@ public class StoriesController {
 
         protected boolean markAsRead(int storyId) {
             // Profile/archive stories use a separate view-count request.
-            if (dialogId != UserConfig.getInstance(currentAccount).getClientUserId() && ModeGramSettings.isHideReadEnabled()) return false;
+            if (dialogId != UserConfig.getInstance(currentAccount).getClientUserId() && ModeGramSettings.hideStoryViews()) return false;
             if (seenStories.contains(storyId)) return false;
             seenStories.add(storyId);
             saveCache();
