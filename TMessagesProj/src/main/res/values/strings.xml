@@ -19,7 +19,7 @@
     <string name="ModeGramFastDownloadShortInfo">Uses more parallel connections for eligible large downloads. Speed is not guaranteed; applies to new downloads.</string>
 
     <string name="ModeGramFirstMessage">Go to first message</string>
-    <string name="ModeGramFastDownload">Fast downloads</string>
+    <string name="ModeGramFastDownload">Accelerated downloads</string>
     <string name="ModeGramFastDownloadInfo">Uses additional parallel connections for eligible large files and videos. Takes effect for new downloads. Speed depends on the network and Telegram; it may use more battery. Automatic downloads are not enabled.</string>
     <string name="ModeGramCopyPart">Copy part</string>
     <string name="ModeGramCopyPartHint">Touch and hold the text, adjust the selection, then tap Copy.</string>
@@ -53,17 +53,17 @@
     <string name="ModeGramChatPasswordIncorrect">Incorrect password or password unavailable.</string>
 
     <string name="ModeGramViewEdits">View changes</string>
-    <string name="ModeGramEditedHistory">Edited message history</string>
+    <string name="ModeGramEditedHistory">Edit history</string>
     <string name="ModeGramEditedHistoryInfo">Save previous text and captions when an already cached message is edited. Long-press an edited message to view up to 100 recent versions. Earlier edits, secret chats and chats with unknown or active auto-delete are not saved. Turning this off keeps existing history.</string>
     <string name="ModeGramEditedHistoryEmpty">No previous text was saved on this device. Only edits received while the feature was enabled can be saved.</string>
     <string name="ModeGramEditedHistoryNoText">(No text)</string>
     <string name="ModeGramEditedHistoryLimit">Showing up to 100 recent versions.</string>
 
-    <string name="ModeGramExpiringMedia">Expiring media details</string>
+    <string name="ModeGramExpiringMedia">Disappearing media</string>
     <string name="ModeGramExpiringMediaInfo">Only details of received cloud photos and videos are saved here, not the file. Telegram may no longer allow the file to be downloaded. Secret chats are not supported.</string>
-    <string name="ModeGramDeletedChats">Deleted chat copies</string>
+    <string name="ModeGramDeletedChats">Deleted messages</string>
     <string name="ModeGramDeletedChatsInfo">Only locally retained messages are shown. Files are downloaded only when tapped and may no longer be available.</string>
-    <string name="ModeGramDeletedChatsEmpty">No saved deleted chats.</string>
+    <string name="ModeGramDeletedChatsEmpty">No saved messages</string>
     <string name="ModeGramLoadOlder">Load older messages</string>
     <string name="ModeGramFromYou">You</string>
     <string name="ModeGramFromOthers">Other participant</string>
@@ -77,7 +77,7 @@
     <string name="ModeGramGhostInfo">Avoid sending online status and ordinary typing indicators from this device. Telegram or other sessions may still show you online, especially when you send messages or interact. Applies to all accounts on this device.</string>
     <string name="ModeGramSettings">ModeGram Settings</string>
     <string name="ModeGramSettingsSummary">Deleted message retention</string>
-    <string name="ModeGramAntiDeletion">Keep deleted messages</string>
+    <string name="ModeGramAntiDeletion">Save deleted messages</string>
     <string name="ModeGramAntiDeletionInfo">Keep eligible messages that this device has already received when they are deleted. Turning this off stops new copies but does not remove existing ones. Applies to all accounts on this device.</string>
     <string name="ModeGramRemoveLocalCopy">Remove saved copy</string>
     <string name="ModeGramRemoveLocalCopyConfirm">Permanently remove this saved copy from this device? It cannot be restored from Telegram.</string>
@@ -12259,4 +12259,17 @@
     <string name="AdsInfoCompactLaunchTitle">Easy to Launch</string>
     <string name="AdsInfoCompactLaunchText">Anyone can launch ads — even with minimal budgets.</string>
     <string name="AdsInfoCompactButton">Launch your Ad</string>
+    <string name="ModeGramBrand">ModeGram</string>
+    <string name="ModeGramConfigure">Configure mode</string>
+    <string name="ModeGramEnabled">Enabled</string>
+    <string name="ModeGramDisabled">Disabled</string>
+    <string name="ModeGramCount">Selected %1$d of 7</string>
+    <string name="ModeGramMessages">Messages</string>
+    <string name="ModeGramDownloads">Downloads</string>
+    <string name="ModeGramArchive">On-device archive</string>
+    <string name="ModeGramPickChat">Select a chat to view</string>
+    <string name="ModeGramLocked">Password protected</string>
+    <string name="ModeGramVoice">Voice message</string>
+    <string name="ModeGramPhoto">Photo</string>
+    <string name="ModeGramAttachment">Attachment</string>
 </resources>

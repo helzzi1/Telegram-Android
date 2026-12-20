@@ -38,12 +38,25 @@ public final class ModeGramSettings {
         preferences().edit().putBoolean(EDITED_HISTORY, enabled).apply();
     }
 
-    public static boolean isHideReadEnabled() {
-        return preferences().getBoolean(HIDE_READ, false);
+    // Preserve the previous standalone protection without silently enabling
+    // unrelated options. Commit both keys together before the first toggle.
+    private static SharedPreferences ghostPreferences() {
+        SharedPreferences prefs = preferences();
+        if (prefs.getBoolean(HIDE_READ, false)) {
+            synchronized (ModeGramSettings.class) {
+                if (prefs.getBoolean(HIDE_READ, false)) {
+                    int previous = prefs.getBoolean(GHOST, false) ? prefs.getInt(GHOST_OPTIONS, ALL_OPTIONS) : 0;
+                    int reads = GhostOption.READ.bit | GhostOption.STORIES.bit | GhostOption.PLAYBACK.bit;
+                    prefs.edit().putInt(GHOST_OPTIONS, previous | reads).putBoolean(GHOST, true)
+                            .remove(HIDE_READ).apply();
+                }
+            }
+        }
+        return prefs;
     }
 
-    public static void setHideReadEnabled(boolean enabled) {
-        preferences().edit().putBoolean(HIDE_READ, enabled).apply();
+    public static boolean isHideReadEnabled() {
+        return hideReadReceipts();
     }
 
     public static boolean isFastDownloadEnabled() {
@@ -69,7 +82,7 @@ public final class ModeGramSettings {
     private static final int ALL_OPTIONS = 127;
 
     private static int ghostMask() {
-        return preferences().getInt(GHOST_OPTIONS, ALL_OPTIONS);
+        return ghostPreferences().getInt(GHOST_OPTIONS, ALL_OPTIONS);
     }
 
     public static boolean includes(GhostOption option) {
@@ -92,15 +105,15 @@ public final class ModeGramSettings {
     }
 
     public static boolean hideReadReceipts() {
-        return isHideReadEnabled() || hides(GhostOption.READ);
+        return hides(GhostOption.READ);
     }
 
     public static boolean hideStoryViews() {
-        return isHideReadEnabled() || hides(GhostOption.STORIES);
+        return hides(GhostOption.STORIES);
     }
 
     public static boolean hidePlayback() {
-        return isHideReadEnabled() || hides(GhostOption.PLAYBACK);
+        return hides(GhostOption.PLAYBACK);
     }
 
     // Action codes are defined by MessagesController.sendTyping.
@@ -118,11 +131,11 @@ public final class ModeGramSettings {
     }
 
     public static boolean isGhostEnabled() {
-        return preferences().getBoolean(GHOST, false);
+        return ghostPreferences().getBoolean(GHOST, false);
     }
 
     public static void setGhostEnabled(boolean enabled) {
-        preferences().edit().putBoolean(GHOST, enabled).apply();
+        ghostPreferences().edit().putBoolean(GHOST, enabled).apply();
         org.telegram.messenger.MessagesController.onModeGramGhostChanged();
     }
 }

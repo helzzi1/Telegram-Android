@@ -19,7 +19,7 @@
     <string name="ModeGramFastDownloadShortInfo">Использует больше соединений для подходящих больших файлов. Ускорение не гарантировано; действует для новых загрузок.</string>
 
     <string name="ModeGramFirstMessage">К первому сообщению</string>
-    <string name="ModeGramFastDownload">Быстрая загрузка</string>
+    <string name="ModeGramFastDownload">Ускоренная загрузка</string>
     <string name="ModeGramFastDownloadInfo">Использует дополнительные параллельные соединения для подходящих больших файлов и видео. Действует для новых загрузок. Скорость зависит от сети и Telegram; расход батареи может увеличиться. Автозагрузка не включается.</string>
     <string name="ModeGramCopyPart">Копировать часть</string>
     <string name="ModeGramCopyPartHint">Зажмите текст, выделите нужную часть и нажмите «Копировать».</string>
@@ -53,17 +53,17 @@
     <string name="ModeGramChatPasswordIncorrect">Неверный пароль или пароль недоступен.</string>
 
     <string name="ModeGramViewEdits">Посмотреть изменения</string>
-    <string name="ModeGramEditedHistory">История изменений сообщений</string>
+    <string name="ModeGramEditedHistory">История изменений</string>
     <string name="ModeGramEditedHistoryInfo">Сохранять предыдущий текст и подписи, когда изменяется уже полученное сообщение. Чтобы посмотреть до 100 последних версий, зажмите изменённое сообщение. Прошлые изменения, секретные чаты и чаты с неизвестным или включённым автоудалением не сохраняются. Выключение не удаляет историю.</string>
     <string name="ModeGramEditedHistoryEmpty">На этом устройстве предыдущий текст не сохранён. Сохраняются только изменения, полученные после включения функции.</string>
     <string name="ModeGramEditedHistoryNoText">(Нет текста)</string>
     <string name="ModeGramEditedHistoryLimit">Показано не более 100 последних версий.</string>
 
-    <string name="ModeGramExpiringMedia">Данные самоуничтожающихся медиа</string>
+    <string name="ModeGramExpiringMedia">Исчезающие медиа</string>
     <string name="ModeGramExpiringMediaInfo">Здесь сохраняются только данные полученных фото и видео из обычных чатов, не сам файл. Telegram может больше не разрешать его скачать. Секретные чаты не поддерживаются.</string>
-    <string name="ModeGramDeletedChats">Копии удалённых чатов</string>
+    <string name="ModeGramDeletedChats">Удалённые сообщения</string>
     <string name="ModeGramDeletedChatsInfo">Показаны только сообщения, сохранённые на этом устройстве. Файлы скачиваются по нажатию и могут быть уже недоступны.</string>
-    <string name="ModeGramDeletedChatsEmpty">Сохранённых удалённых чатов нет.</string>
+    <string name="ModeGramDeletedChatsEmpty">Сохранённых сообщений нет</string>
     <string name="ModeGramLoadOlder">Загрузить более старые</string>
     <string name="ModeGramFromYou">Вы</string>
     <string name="ModeGramFromOthers">Собеседник</string>
@@ -77,7 +77,7 @@
     <string name="ModeGramGhostInfo">Не отправлять с этого устройства обычные сигналы «в сети» и «печатает». Telegram или другие сеансы всё равно могут показать вас в сети, особенно при отправке сообщений и других действиях. Настройка действует для всех аккаунтов на устройстве.</string>
     <string name="ModeGramSettings">Настройки ModeGram</string>
     <string name="ModeGramSettingsSummary">Сохранение удалённых сообщений</string>
-    <string name="ModeGramAntiDeletion">Сохранять удалённые сообщения</string>
+    <string name="ModeGramAntiDeletion">Сохранять удалённые</string>
     <string name="ModeGramAntiDeletionInfo">Сохранять подходящие сообщения, которые устройство уже получило, при их удалении. При выключении новые копии не сохраняются, а ранее сохранённые остаются. Настройка действует для всех аккаунтов на этом устройстве.</string>
     <string name="ModeGramRemoveLocalCopy">Удалить сохранённую копию</string>
     <string name="ModeGramRemoveLocalCopyConfirm">Навсегда удалить сохранённую копию с этого устройства? Восстановить её из Telegram не получится.</string>
@@ -347,4 +347,17 @@
     <string name="RemindTodayAt">\'Отправить сегодня в\' HH:mm</string>
     <string name="RemindDayAt">\'Отправить\' d MMM \'в\' HH:mm</string>
     <string name="RemindDayYearAt">\'Напомнить\' d MMM yyyy \'в\' HH:mm</string>
+    <string name="ModeGramBrand">ModeGram</string>
+    <string name="ModeGramConfigure">Настроить режим</string>
+    <string name="ModeGramEnabled">Включён</string>
+    <string name="ModeGramDisabled">Выключен</string>
+    <string name="ModeGramCount">Выбрано %1$d из 7</string>
+    <string name="ModeGramMessages">Сообщения</string>
+    <string name="ModeGramDownloads">Загрузки</string>
+    <string name="ModeGramArchive">Архив на устройстве</string>
+    <string name="ModeGramPickChat">Выберите чат для просмотра</string>
+    <string name="ModeGramLocked">Чат под паролем</string>
+    <string name="ModeGramVoice">Голосовое сообщение</string>
+    <string name="ModeGramPhoto">Фото</string>
+    <string name="ModeGramAttachment">Вложение</string>
 </resources>

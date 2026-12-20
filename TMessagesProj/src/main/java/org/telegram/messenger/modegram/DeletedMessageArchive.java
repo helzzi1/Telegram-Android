@@ -249,10 +249,15 @@ public final class DeletedMessageArchive {
 
     public static ArrayList<Long> listDeletedDialogs(SQLiteDatabase db) throws SQLiteException {
         ArrayList<Long> result = new ArrayList<>();
-        if (!db.tableExists("modegram_deleted_messages") || !db.tableExists("modegram_deleted_dialogs")) return result;
-        SQLiteCursor cursor = db.queryFinalized("SELECT s.uid FROM modegram_deleted_dialogs AS s " +
-                "WHERE NOT EXISTS (SELECT 1 FROM dialogs AS d WHERE d.did = s.uid) " +
-                "AND EXISTS (SELECT 1 FROM modegram_deleted_messages AS a WHERE a.uid = s.uid) ORDER BY s.uid");
+        if (!db.tableExists("modegram_deleted_messages")) return result;
+        ensureDeletedDialogsTable(db);
+        // Use the same eligibility rules as listWindow, including active chats.
+        SQLiteCursor cursor = db.queryFinalized("SELECT a.uid FROM modegram_deleted_messages AS a " +
+                "LEFT JOIN dialogs AS d ON d.did = a.uid " +
+                "LEFT JOIN modegram_deleted_dialogs AS s ON s.uid = a.uid " +
+                "WHERE a.mid > 0 AND (d.ttl_period = 0 OR (d.did IS NULL AND s.uid IS NOT NULL)) " +
+                "AND NOT EXISTS (SELECT 1 FROM messages_v2 AS live WHERE live.uid = a.uid AND live.mid = a.mid) " +
+                "GROUP BY a.uid ORDER BY MAX(a.deleted_at) DESC, a.uid");
         try {
             while (cursor.next()) result.add(cursor.longValue(0));
         } finally {

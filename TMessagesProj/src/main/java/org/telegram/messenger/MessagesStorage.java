@@ -5429,7 +5429,7 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    /** List locally retained chats whose normal Telegram dialog was removed. */
+    /** List chats with eligible local archive entries. */
     public void loadModeGramDeletedDialogs(boolean expiringMedia, Utilities.Callback<ArrayList<ModeGramDeletedDialog>> callback) {
         storageQueue.postRunnable(() -> {
             ArrayList<ModeGramDeletedDialog> result = new ArrayList<>();
@@ -5456,12 +5456,21 @@ public class MessagesStorage extends BaseController {
 
     /** Load a bounded older page of local copies, without a server request. */
     public void loadModeGramDeletedHistory(long did, int maxId, boolean expiringMedia, Utilities.Callback<ArrayList<TLRPC.Message>> callback) {
+        loadModeGramDeletedHistory(did, maxId, expiringMedia, 51, callback);
+    }
+
+    public void loadModeGramArchivePreview(long did, Utilities.Callback<ArrayList<TLRPC.Message>> callback) {
+        loadModeGramDeletedHistory(did, Integer.MAX_VALUE, false, 1, callback);
+    }
+
+    private void loadModeGramDeletedHistory(long did, int maxId, boolean expiringMedia, int limit,
+                                           Utilities.Callback<ArrayList<TLRPC.Message>> callback) {
         storageQueue.postRunnable(() -> {
             ArrayList<TLRPC.Message> result = new ArrayList<>();
             try {
                 ArrayList<DeletedMessageArchive.Entry> entries = expiringMedia
-                        ? ExpiringMediaArchive.listWindow(database, did, maxId, 51)
-                        : DeletedMessageArchive.listWindow(database, did, 1, maxId, 51, false);
+                        ? ExpiringMediaArchive.listWindow(database, did, maxId, limit)
+                        : DeletedMessageArchive.listWindow(database, did, 1, maxId, limit, false);
                 for (DeletedMessageArchive.Entry entry : entries) {
                     try {
                         TLRPC.Message message = DeletedMessageArchive.decode(entry, did, getUserConfig().getClientUserId());
