@@ -362,4 +362,15 @@
     <string name="ModeGramAttachment">Вложение</string>
     <string name="ModeGramActive">Режим включён</string>
     <string name="ModeGramInactive">Режим выключен</string>
+    <string name="MgAppearance">Оформление</string>
+    <string name="MgNight">Ночной интерфейс</string>
+    <string name="MgBubbles">Стиль пузырей</string>
+    <string name="MgClassicHint">Выключите ночной интерфейс, чтобы вернуть классический вид чатов и звонков.</string>
+    <string name="MgPaws">Лапки</string>
+    <string name="MgFrogs">Жабки</string>
+    <string name="MgSpace">Космос</string>
+    <string name="MgDream">Сны</string>
+    <string name="MgIncoming">Входящие</string>
+    <string name="MgOutgoing">Исходящие</string>
+    <string name="MgApply">Применить и включить</string>
 </resources>

@@ -169,6 +169,7 @@ public class VoIPFragment implements
     private ViewGroup fragmentView;
 
     private VoIpGradientLayout gradientLayout;
+    private View nightBackdrop;
     private VoIpCoverView voIpCoverView;
     private VoIpSnowView voIpSnowView;
     private ImageWithWavesView callingUserPhotoViewMini;
@@ -840,6 +841,29 @@ public class VoIPFragment implements
 
         frameLayout.addView(gradientLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         frameLayout.addView(voIpCoverView = new VoIpCoverView(context, callingUser, backgroundProvider) , LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        boolean nightCall = ModeGramLook.enabled() && state != null && !state.isConference();
+        if (nightCall) {
+            nightBackdrop = new View(context) {
+                private final android.graphics.drawable.Drawable ring = context.getDrawable(R.drawable.mg_ring);
+                private final android.graphics.drawable.Drawable wave = context.getDrawable(R.drawable.mg_wave);
+
+                @Override protected void onDraw(Canvas canvas) {
+                    int width = getWidth(), height = getHeight();
+                    canvas.drawColor(0xFF120E3B);
+                    if (callingUserPhotoViewMini == null || callingUserPhotoViewMini.getVisibility() != View.VISIBLE) return;
+                    int center = callingUserPhotoViewMini.getTop() + callingUserPhotoViewMini.getHeight() / 2;
+                    int size = Math.min(width, AndroidUtilities.dp(338));
+                    int half = size * 278 / 740;
+                    ring.setBounds((width - size) / 2, center - half, (width + size) / 2, center + half);
+                    ring.draw(canvas);
+                    int y = Math.max(center + half + AndroidUtilities.dp(68), height * 3 / 5);
+                    wave.setBounds(0, y, width, y + width * 234 / 736);
+                    wave.draw(canvas);
+                }
+            };
+            nightBackdrop.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            frameLayout.addView(nightBackdrop, LayoutHelper.createFrame(-1, -1));
+        }
         frameLayout.addView(voIpSnowView = new VoIpSnowView(context), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 220));
         frameLayout.addView(callingUserTextureView);
 
@@ -1016,7 +1040,8 @@ public class VoIPFragment implements
         callingUserPhotoViewMini = new ImageWithWavesView(context);
         AvatarDrawable avatarDrawable = new AvatarDrawable();
         avatarDrawable.setInfo(callingUser);
-        callingUserPhotoViewMini.setImage(ImageLocation.getForUserOrChat(currentAccount, callingUser, ImageLocation.TYPE_BIG), null, avatarDrawable, callingUser);
+        callingUserPhotoViewMini.setImage(ImageLocation.getForUserOrChat(currentAccount, callingUser, ImageLocation.TYPE_BIG),
+                null, nightCall ? context.getDrawable(R.drawable.mg_fox) : avatarDrawable, callingUser);
         callingUserPhotoViewMini.setRoundRadius(AndroidUtilities.dp(135) / 2);
 
         callingUserTitle = new TextView(context);
@@ -1680,6 +1705,7 @@ public class VoIPFragment implements
         }
         emojiExpanded = expanded;
         voIpCoverView.onEmojiExpanded(expanded);
+        if (nightBackdrop != null) nightBackdrop.setAlpha(expanded ? 0f : 1f);
         if (expanded) {
             if (SharedConfig.callEncryptionHintDisplayedCount < 2) {
                 SharedConfig.incrementCallEncryptionHintDisplayed(2);
@@ -2035,6 +2061,10 @@ public class VoIPFragment implements
 
         final boolean showCallingUserVideoMini = currentUserIsVideo && cameraForceExpanded && !AndroidUtilities.isInPictureInPictureMode(activity);
 
+        if (nightBackdrop != null) {
+            nightBackdrop.invalidate();
+            nightBackdrop.setVisibility(currentUserIsVideo || callingUserIsVideo ? View.GONE : View.VISIBLE);
+        }
         showCallingUserAvatarMini(animated, wasVideo);
         statusLayoutOffset = callingUserPhotoViewMini.getTag() == null ? 0 : AndroidUtilities.dp(135) + AndroidUtilities.dp(12);
         showAcceptDeclineView(showAcceptDeclineView, animated);

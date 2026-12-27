@@ -20058,7 +20058,15 @@ public class ChatActivity extends BaseFragment implements
             return super.dispatchKeyEvent(event);
         }
 
+        private Drawable modeGramWallpaper;
+
         protected Drawable getNewDrawable() {
+            if (ModeGramLook.enabled() && !isCompactMode()) {
+                if (modeGramWallpaper == null) {
+                    modeGramWallpaper = getContext().getDrawable(R.drawable.mg_night);
+                }
+                return modeGramWallpaper;
+            }
             if (isCompactMode()) {
                 return getCompactBackground();
             }
@@ -20077,6 +20085,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         protected boolean getNewDrawableMotion() {
+            if (ModeGramLook.enabled()) return false;
             if (themeDelegate.wallpaper == null) {
                 return super.getNewDrawableMotion();
             }
@@ -45456,6 +45465,11 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public int getColor(int key) {
+            if (ModeGramLook.enabled()) {
+                if (key == Theme.key_actionBarDefault) return 0xFF14103D;
+                if (key == Theme.key_actionBarDefaultTitle || key == Theme.key_actionBarDefaultIcon) return 0xFFF8F6FF;
+                if (key == Theme.key_actionBarDefaultSubtitle) return 0xFFCCB9FF;
+            }
             if (animatingColors != null) {
                 int index = animatingColors.indexOfKey(key);
                 if (index >= 0) {

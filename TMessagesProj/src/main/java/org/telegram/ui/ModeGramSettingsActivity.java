@@ -27,7 +27,7 @@ import static org.telegram.ui.ModeGramViews.*;
 public class ModeGramSettingsActivity extends BaseFragment {
     private final boolean options;
     private LinearLayout content;
-    private Switch ghostCell;
+    private Switch ghostCell, nightSwitch;
     private TextView status, headline;
 
     public ModeGramSettingsActivity() { this(false); }
@@ -84,6 +84,17 @@ public class ModeGramSettingsActivity extends BaseFragment {
         } else {
             link(hero, R.drawable.mg_gear, R.string.ModeGramConfigure,
                     () -> presentFragment(new ModeGramSettingsActivity(true)));
+            heading(R.string.MgAppearance);
+            LinearLayout appearance = card(false);
+            nightSwitch = toggle(item(appearance, R.drawable.mg_gear, R.string.MgNight),
+                    R.string.MgNight, ModeGramLook.enabled(), enabled -> {
+                        ModeGramLook.apply(enabled, ModeGramLook.choice(false), ModeGramLook.choice(true));
+                        if (parentLayout != null) parentLayout.rebuildFragments(0);
+                    });
+            link(appearance, R.drawable.mg_edit, R.string.MgBubbles, this::chooseBubbles);
+            TextView hint = label(context, R.string.MgClassicHint, 14, MUTED);
+            hint.setPadding(dp(8), dp(8), dp(8), 0);
+            content.addView(hint);
             heading(R.string.ModeGramMessages);
             LinearLayout messages = card(false);
             toggle(item(messages, R.drawable.mg_delete, R.string.ModeGramAntiDeletion),
@@ -99,6 +110,91 @@ public class ModeGramSettingsActivity extends BaseFragment {
                     R.string.ModeGramFastDownload, ModeGramSettings.isFastDownloadEnabled(), ModeGramSettings::setFastDownloadEnabled);
         }
         return scroll;
+    }
+
+    private void chooseBubbles() {
+        if (getParentActivity() == null) return;
+        Context context = getParentActivity();
+        android.app.Dialog sheet = new android.app.Dialog(context);
+        sheet.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        ScrollView scroll = new ScrollView(context);
+        LinearLayout body = new LinearLayout(context);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(12), dp(18), dp(12), dp(20));
+        body.setBackground(surface(false));
+        scroll.addView(body);
+        TextView title = label(context, R.string.MgBubbles, 20, WHITE);
+        title.setGravity(android.view.Gravity.CENTER);
+        body.addView(title);
+        int[] choice = {ModeGramLook.choice(false), ModeGramLook.choice(true)};
+        int[] side = {0};
+        TextView[] tabs = new TextView[2];
+        LinearLayout[] tiles = new LinearLayout[4];
+        Runnable refresh = () -> {
+            for (int i = 0; i < tabs.length; i++) {
+                tabs[i].setTextColor(i == side[0] ? ACCENT : MUTED);
+                tabs[i].setSelected(i == side[0]);
+            }
+            for (int i = 0; i < tiles.length; i++) {
+                boolean selected = choice[side[0]] == i;
+                tiles[i].setSelected(selected);
+                android.graphics.drawable.GradientDrawable bg = surface(selected);
+                bg.setStroke(dp(2), selected ? ACCENT : 0xFF373153);
+                tiles[i].setBackground(bg);
+                tiles[i].getChildAt(1).setSelected(selected);
+                ((TextView) tiles[i].getChildAt(1)).setText((selected ? "✓  " : "") +
+                        LocaleController.getString(ModeGramLook.NAMES[i]));
+            }
+        };
+        LinearLayout bar = new LinearLayout(context);
+        body.addView(bar);
+        for (int i = 0; i < 2; i++) {
+            final int index = i;
+            TextView tab = tabs[i] = label(context, i == 0 ? R.string.MgIncoming : R.string.MgOutgoing, 16, WHITE);
+            tab.setGravity(android.view.Gravity.CENTER);
+            tab.setMinHeight(dp(50));
+            tab.setOnClickListener(v -> { side[0] = index; refresh.run(); });
+            bar.addView(tab, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        for (int row = 0; row < 2; row++) {
+            LinearLayout pair = new LinearLayout(context);
+            body.addView(pair);
+            for (int col = 0; col < 2; col++) {
+                final int index = 2 * row + col;
+                LinearLayout tile = tiles[index] = new LinearLayout(context);
+                tile.setOrientation(LinearLayout.VERTICAL);
+                tile.setGravity(android.view.Gravity.CENTER);
+                tile.setPadding(dp(6), dp(6), dp(6), dp(10));
+                ImageView art = new ImageView(context);
+                art.setImageResource(ModeGramLook.PREVIEWS[index]);
+                tile.addView(art, -1, dp(74));
+                tile.addView(label(context, ModeGramLook.NAMES[index], 15, WHITE));
+                tile.setOnClickListener(v -> { choice[side[0]] = index; refresh.run(); });
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+                params.setMargins(dp(4), dp(4), dp(4), dp(4));
+                pair.addView(tile, params);
+            }
+        }
+        refresh.run();
+        TextView apply = label(context, R.string.MgApply, 17, WHITE);
+        apply.setGravity(android.view.Gravity.CENTER);
+        apply.setBackground(surface(true));
+        apply.setMinHeight(dp(50));
+        apply.setOnClickListener(v -> {
+            ModeGramLook.apply(true, choice[0], choice[1]);
+            nightSwitch.setChecked(true, true);
+            sheet.dismiss();
+            if (parentLayout != null) parentLayout.rebuildFragments(0);
+        });
+        LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(-1, -2);
+        button.topMargin = dp(12);
+        body.addView(apply, button);
+        sheet.setContentView(scroll);
+        sheet.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        sheet.getWindow().setGravity(android.view.Gravity.BOTTOM);
+        sheet.setCanceledOnTouchOutside(true);
+        showDialog(sheet);
+        sheet.getWindow().setLayout(-1, -2);
     }
 
     private void refreshStatus() {

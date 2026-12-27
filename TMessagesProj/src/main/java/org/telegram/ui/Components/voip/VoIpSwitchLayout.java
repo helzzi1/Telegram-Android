@@ -263,6 +263,11 @@ public class VoIpSwitchLayout extends FrameLayout {
         private final Paint darkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path clipPath = new Path();
         private final int maxRadius = AndroidUtilities.dp(ITEM_SIZE / 2f);
+        private final Paint nightButton = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        private Paint surfacePaint() {
+            return org.telegram.ui.ModeGramLook.enabled() ? nightButton : backgroundProvider.getLightPaint();
+        }
         private int unselectedRadius = maxRadius;
         private int selectedRadius = 0;
         private boolean isSelectedState = false;
@@ -366,6 +371,8 @@ public class VoIpSwitchLayout extends FrameLayout {
             backgroundProvider.attach(this);
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
             whiteCirclePaint.setColor(Color.WHITE);
+            nightButton.setShader(new android.graphics.LinearGradient(0, 0, maxRadius, 2 * maxRadius,
+                    0xFFAB87FF, 0xFF5741CA, android.graphics.Shader.TileMode.CLAMP));
 
             maskPaint.setColor(Color.BLACK);
             maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
@@ -410,7 +417,7 @@ public class VoIpSwitchLayout extends FrameLayout {
                     singleIcon.draw(canvas, maskPaint);
                     singleIcon.draw(canvas, darkPaint); //dimming icons
                 } else {
-                    canvas.drawCircle(cx, cy, maxRadius, backgroundProvider.getLightPaint()); //add a light background
+                    canvas.drawCircle(cx, cy, maxRadius, surfacePaint()); //add a light background
                     if(backgroundProvider.isReveal()) {
                         canvas.drawCircle(cx, cy, maxRadius, backgroundProvider.getRevealPaint());
                     }
@@ -441,7 +448,7 @@ public class VoIpSwitchLayout extends FrameLayout {
 
             if (isUnSelected || unselectedRadius > 0) {
                 //not selected or in the process of changing from selected to NOT selected
-                canvas.drawCircle(cx, cy, unselectedRadius, backgroundProvider.getLightPaint()); //add a light background
+                canvas.drawCircle(cx, cy, unselectedRadius, surfacePaint()); //add a light background
                 if (backgroundProvider.isReveal()) {
                     canvas.drawCircle(cx, cy, unselectedRadius, backgroundProvider.getRevealPaint());
                 }

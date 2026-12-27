@@ -12274,4 +12274,15 @@
     <string name="ModeGramAttachment">Attachment</string>
     <string name="ModeGramActive">Ghost mode on</string>
     <string name="ModeGramInactive">Ghost mode off</string>
+    <string name="MgAppearance">Appearance</string>
+    <string name="MgNight">Night interface</string>
+    <string name="MgBubbles">Bubble style</string>
+    <string name="MgClassicHint">Turn off the night interface to restore classic chats and calls.</string>
+    <string name="MgPaws">Paws</string>
+    <string name="MgFrogs">Frogs</string>
+    <string name="MgSpace">Space</string>
+    <string name="MgDream">Dreams</string>
+    <string name="MgIncoming">Incoming</string>
+    <string name="MgOutgoing">Outgoing</string>
+    <string name="MgApply">Apply and enable</string>
 </resources>
