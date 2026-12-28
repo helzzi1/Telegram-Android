@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   diagnose:
-    if: ${{ inputs.diagnose_run != '' }}
+    if: github.event_name == 'workflow_dispatch' && inputs.diagnose_run != ''
     runs-on: ubuntu-latest
     steps:
       - name: Report previous build errors
@@ -41,7 +41,7 @@ jobs:
           PY
 
   build:
-    if: ${{ inputs.diagnose_run == '' }}
+    if: github.event_name == 'push' || inputs.diagnose_run == ''
     name: Build standalone debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 150
