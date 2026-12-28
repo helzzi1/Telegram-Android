@@ -1,6 +1,8 @@
 name: Android test APK
 
 on:
+  push:
+    branches: ["modegram/test-apk-706574c"]
   workflow_dispatch:
     inputs:
       diagnose_run:
@@ -49,6 +51,7 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -72,6 +75,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          chmod +x gradlew
           ./gradlew :TMessagesProj:compileDebugJavaWithJavac -PmodegramFastTest=true --stacktrace --no-daemon 2>&1 | tee gradle-build.log
 
       - name: Build APK
@@ -87,7 +91,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: telegram-mod-test-apk
+          name: ModeGram-arm64-debug
           path: TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 7
