@@ -25568,6 +25568,11 @@ public class ChatActivity extends BaseFragment implements
             Long uid = (Long) args[0];
             if (currentUser != null && currentUser.id == uid) {
                 userInfo = (TLRPC.UserFull) args[1];
+                if (ModeGramLook.enabled() && chatListView != null) {
+                    chatListView.post(() -> {
+                        if (chatListView != null && currentUser != null && currentUser.id == uid) updateVisibleRows();
+                    });
+                }
                 updateGreetingLock();
                 updateGreetInfo();
                 updateBottomOverlay();

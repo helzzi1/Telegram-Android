@@ -370,6 +370,11 @@
     <string name="MgFrogs">Жабки</string>
     <string name="MgSpace">Космос</string>
     <string name="MgDream">Сны</string>
+    <string name="MgPlain">Без рамки</string>
+    <string name="MgBioHint">В личных чатах ModeGram показывает стиль автора по метке в «О себе». Её увидят все, кому доступно описание. Чтобы добавить или заменить метку, откройте черновик и подтвердите изменение. Чтобы убрать её, выберите «Без рамки» и сохраните черновик.</string>
+    <string name="MgShareStyle">Применить и открыть «О себе»</string>
+    <string name="MgLoadingBio">Загружаю профиль. Нажмите ещё раз через пару секунд.</string>
+    <string name="MgBioLong">Не хватает места для метки. Сократите «О себе».</string>
     <string name="MgIncoming">Входящие</string>
     <string name="MgOutgoing">Исходящие</string>
     <string name="MgApply">Применить и включить</string>

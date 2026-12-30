@@ -12282,6 +12282,11 @@
     <string name="MgFrogs">Frogs</string>
     <string name="MgSpace">Space</string>
     <string name="MgDream">Dreams</string>
+    <string name="MgPlain">No frame</string>
+    <string name="MgBioHint">In private chats ModeGram reads the author’s style from a tag visible to anyone who can see their bio. Review and save the draft to share it. To remove the tag, choose No frame and save the draft.</string>
+    <string name="MgShareStyle">Apply and review bio</string>
+    <string name="MgLoadingBio">Loading your profile. Tap again in a moment.</string>
+    <string name="MgBioLong">Shorten your bio to make room for the tag.</string>
     <string name="MgIncoming">Incoming</string>
     <string name="MgOutgoing">Outgoing</string>
     <string name="MgApply">Apply and enable</string>

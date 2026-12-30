@@ -8773,6 +8773,15 @@ public class MessageObject {
     public boolean sideMenuEnabled;
     public static final int COMPACT_IN_HORIZONTAL_PADDING = 16;
 
+    private int modeGramArtWidth;
+
+    public void setModeGramArtWidth(int width) {
+        if (modeGramArtWidth != width) {
+            modeGramArtWidth = width;
+            resetLayout();
+        }
+    }
+
     public int getMaxMessageTextWidth() {
         int maxWidth = 0;
         if (AndroidUtilities.isTablet() && eventId != 0) {
@@ -8832,6 +8841,9 @@ public class MessageObject {
         }
         if (emojiOnlyCount >= 1 && totalAnimatedEmojiCount <= 100 && (emojiOnlyCount - totalAnimatedEmojiCount) < (SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH ? 100 : 50) && (hasValidReplyMessageObject() || isForwarded())) {
             maxWidth = Math.min(maxWidth, (int) (generatedWithMinSize * .65f));
+        }
+        if (modeGramArtWidth > 0 && !hasCode && maxWidth >= dp(128) + modeGramArtWidth) {
+            maxWidth -= modeGramArtWidth;
         }
         return maxWidth;
     }

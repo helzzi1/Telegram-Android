@@ -88,7 +88,7 @@ public class ModeGramSettingsActivity extends BaseFragment {
             LinearLayout appearance = card(false);
             nightSwitch = toggle(item(appearance, R.drawable.mg_gear, R.string.MgNight),
                     R.string.MgNight, ModeGramLook.enabled(), enabled -> {
-                        ModeGramLook.apply(enabled, ModeGramLook.choice(false), ModeGramLook.choice(true));
+                        ModeGramLook.apply(enabled, ModeGramLook.choice());
                         if (parentLayout != null) parentLayout.rebuildFragments(0);
                     });
             link(appearance, R.drawable.mg_edit, R.string.MgBubbles, this::chooseBubbles);
@@ -126,17 +126,18 @@ public class ModeGramSettingsActivity extends BaseFragment {
         TextView title = label(context, R.string.MgBubbles, 20, WHITE);
         title.setGravity(android.view.Gravity.CENTER);
         body.addView(title);
-        int[] choice = {ModeGramLook.choice(false), ModeGramLook.choice(true)};
-        int[] side = {0};
-        TextView[] tabs = new TextView[2];
+        int[] choice = {ModeGramLook.choice()};
+        TextView plain = label(context, R.string.MgPlain, 16, WHITE);
+        plain.setGravity(android.view.Gravity.CENTER);
+        plain.setMinHeight(dp(48));
+        body.addView(plain);
         LinearLayout[] tiles = new LinearLayout[4];
         Runnable refresh = () -> {
-            for (int i = 0; i < tabs.length; i++) {
-                tabs[i].setTextColor(i == side[0] ? ACCENT : MUTED);
-                tabs[i].setSelected(i == side[0]);
-            }
+            plain.setSelected(choice[0] < 0);
+            plain.setTextColor(choice[0] < 0 ? ACCENT : WHITE);
+            plain.setText((choice[0] < 0 ? "✓  " : "") + LocaleController.getString(R.string.MgPlain));
             for (int i = 0; i < tiles.length; i++) {
-                boolean selected = choice[side[0]] == i;
+                boolean selected = choice[0] == i;
                 tiles[i].setSelected(selected);
                 android.graphics.drawable.GradientDrawable bg = surface(selected);
                 bg.setStroke(dp(2), selected ? ACCENT : 0xFF373153);
@@ -146,16 +147,7 @@ public class ModeGramSettingsActivity extends BaseFragment {
                         LocaleController.getString(ModeGramLook.NAMES[i]));
             }
         };
-        LinearLayout bar = new LinearLayout(context);
-        body.addView(bar);
-        for (int i = 0; i < 2; i++) {
-            final int index = i;
-            TextView tab = tabs[i] = label(context, i == 0 ? R.string.MgIncoming : R.string.MgOutgoing, 16, WHITE);
-            tab.setGravity(android.view.Gravity.CENTER);
-            tab.setMinHeight(dp(50));
-            tab.setOnClickListener(v -> { side[0] = index; refresh.run(); });
-            bar.addView(tab, new LinearLayout.LayoutParams(0, -2, 1));
-        }
+        plain.setOnClickListener(v -> { choice[0] = -1; refresh.run(); });
         for (int row = 0; row < 2; row++) {
             LinearLayout pair = new LinearLayout(context);
             body.addView(pair);
@@ -169,7 +161,7 @@ public class ModeGramSettingsActivity extends BaseFragment {
                 art.setImageResource(ModeGramLook.PREVIEWS[index]);
                 tile.addView(art, -1, dp(74));
                 tile.addView(label(context, ModeGramLook.NAMES[index], 15, WHITE));
-                tile.setOnClickListener(v -> { choice[side[0]] = index; refresh.run(); });
+                tile.setOnClickListener(v -> { choice[0] = index; refresh.run(); });
                 LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
                 params.setMargins(dp(4), dp(4), dp(4), dp(4));
                 pair.addView(tile, params);
@@ -181,7 +173,7 @@ public class ModeGramSettingsActivity extends BaseFragment {
         apply.setBackground(surface(true));
         apply.setMinHeight(dp(50));
         apply.setOnClickListener(v -> {
-            ModeGramLook.apply(true, choice[0], choice[1]);
+            ModeGramLook.apply(true, choice[0]);
             nightSwitch.setChecked(true, true);
             sheet.dismiss();
             if (parentLayout != null) parentLayout.rebuildFragments(0);
@@ -189,6 +181,29 @@ public class ModeGramSettingsActivity extends BaseFragment {
         LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(-1, -2);
         button.topMargin = dp(12);
         body.addView(apply, button);
+        TextView hint = label(context, R.string.MgBioHint, 14, MUTED);
+        hint.setPadding(dp(8), dp(12), dp(8), dp(4));
+        body.addView(hint);
+        TextView share = label(context, R.string.MgShareStyle, 16, ACCENT);
+        share.setGravity(android.view.Gravity.CENTER);
+        share.setMinHeight(dp(48));
+        share.setOnClickListener(v -> {
+            long id = getUserConfig().getClientUserId();
+            org.telegram.tgnet.TLRPC.UserFull info = getMessagesController().getUserFull(id);
+            if (info == null) {
+                getMessagesController().loadFullUser(getUserConfig().getCurrentUser(), classGuid, true);
+                Toast.makeText(context, LocaleController.getString(R.string.MgLoadingBio), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String draft = ModeGramLook.withStyle(info.about, choice[0]);
+            if (draft.codePointCount(0, draft.length()) > getMessagesController().getAboutLimit()) {
+                Toast.makeText(context, LocaleController.getString(R.string.MgBioLong), Toast.LENGTH_LONG).show();
+                return;
+            }
+            apply.performClick();
+            presentFragment(new ChangeBioActivity().withModeGramDraft(draft));
+        });
+        body.addView(share);
         sheet.setContentView(scroll);
         sheet.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
         sheet.getWindow().setGravity(android.view.Gravity.BOTTOM);

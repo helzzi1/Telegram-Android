@@ -54,6 +54,13 @@ import java.util.HashSet;
 
 public class ChangeBioActivity extends BaseFragment {
 
+    private String modeGramDraft;
+
+    ChangeBioActivity withModeGramDraft(String draft) {
+        modeGramDraft = draft;
+        return this;
+    }
+
     private EditTextBoldCursor firstNameField;
     private View doneButton;
     private NumberTextView checkTextView;
@@ -177,8 +184,8 @@ public class ChangeBioActivity extends BaseFragment {
         linearLayout.addView(helpTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 24, 10, 24, 0));
 
         TLRPC.UserFull userFull = MessagesController.getInstance(currentAccount).getUserFull(UserConfig.getInstance(currentAccount).getClientUserId());
-        if (userFull != null && userFull.about != null) {
-            firstNameField.setText(userFull.about);
+        if (modeGramDraft != null || userFull != null && userFull.about != null) {
+            firstNameField.setText(modeGramDraft != null ? modeGramDraft : userFull.about);
             firstNameField.setSelection(firstNameField.length());
         }
 

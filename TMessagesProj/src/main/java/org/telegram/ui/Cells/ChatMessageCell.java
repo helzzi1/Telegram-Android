@@ -1496,6 +1496,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private boolean modeGramText;
     private int modeGramStyle = -1;
 
+    public boolean hasModeGramBubble() { return modeGramText; }
+
     private void drawModeGramBackground(Canvas canvas, float alpha) {
         if (!modeGramText) {
             currentBackgroundDrawable.drawCached(canvas, backgroundCacheParams);
@@ -6282,12 +6284,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public MultiLayoutTypingAnimator botDraftTypingAnimator;
 
     private void setMessageContent(MessageObject messageObject, MessageObject.GroupedMessages groupedMessages, boolean bottomNear, boolean topNear, boolean firstInChat, boolean lastInChatList) {
+        messageObject.isOutOwnerCached = null;
+        int nextLook = resourcesProvider instanceof ChatActivity.ThemeDelegate
+                ? ModeGramLook.styleFor(messageObject) : -1;
+        messageObject.setModeGramArtWidth(nextLook >= 0 && !messageObject.isReply() && !messageObject.isCompactMode()
+                && groupedMessages == null ? dp(42) : 0);
         if (messageObject.checkLayout() || currentPosition != null && lastHeight != AndroidUtilities.displaySize.y) {
             currentMessageObject = null;
         }
-        messageObject.isOutOwnerCached = null;
-        int nextLook = resourcesProvider instanceof ChatActivity.ThemeDelegate && ModeGramLook.enabled()
-                ? ModeGramLook.choice(messageObject.isOutOwner()) : -1;
         boolean widthChanged = lastWidth != getParentWidth();
         lastHeight = AndroidUtilities.displaySize.y;
         lastWidth = getParentWidth();
@@ -8408,22 +8412,16 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     createInstantViewButton();
                 } else {
                     photoImage.setImageBitmap((Drawable) null);
-                    calcBackgroundWidth(maxWidth, timeMore, maxChildWidth);
-                    // Reserve art space only after Telegram has measured text and time.
-                    // Leave previews, reply headers, rich spans and grouped media untouched.
                     if (modeGramStyle >= 0 && messageObject.type == MessageObject.TYPE_TEXT
-                            && !isCompactLayout() && !messageObject.isSponsored() && !messageObject.isUnsupported()
-                            && !messageObject.isReply() && !messageObject.isForwarded() && !drawNameLayout
-                            && !hasFactCheck() && !hasLinkPreview && !hasGamePreview && !hasInvoicePreview
-                            && !messageObject.modeGramRetainedAfterDeletion && currentPosition == null
-                            && reactionsLayoutInBubble.isEmpty && messageObject.isMediaEmpty()
-                            && (messageObject.messageOwner.entities == null || messageObject.messageOwner.entities.isEmpty())) {
+                            && !isCompactLayout() && !drawNameLayout && !hasFactCheck()
+                            && !hasLinkPreview && !hasGamePreview && !hasInvoicePreview
+                            && currentPosition == null && !messageObject.hasCode) {
                         modeGramText = true;
-                        if (backgroundWidth + dp(36) <= maxWidth) {
-                            modeGramInset = dp(36);
-                            backgroundWidth += modeGramInset;
-                        }
+                        if (!messageObject.isReply() && maxWidth >= dp(170)) modeGramInset = dp(42);
                     }
+                    calcBackgroundWidth(maxWidth - modeGramInset, timeMore, maxChildWidth);
+                    modeGramInset = Math.min(modeGramInset, Math.max(0, maxWidth + dp(31) - backgroundWidth));
+                    backgroundWidth += modeGramInset;
                     clearBlurredImage(blurredPhotoImage);
                     if (messageObject.isUnsupported()) {
                         createInstantViewButton();
